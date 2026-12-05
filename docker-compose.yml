@@ -10,7 +10,7 @@
 
 services:
   fleet-control:
-    image: ghcr.io/summoned8891/qidi-fleet-control:latest
+    image: ghcr.io/summoned8891/qidi_fleet_control:latest
     build: .
     container_name: qidi-fleet-control
     restart: unless-stopped
