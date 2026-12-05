@@ -1,0 +1,17 @@
+# Optional Linux-only override to expose physical host metrics (CPU, RAM, thermals,
+# disk usage) and an optional SSH key (for on-demand printer process inspection).
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.linux-host.yml up -d
+services:
+  fleet-control:
+    environment:
+      - HOST_DISK_DIR=/host/disk
+      - SSH_KEY_PATH=/home/appuser/.ssh/id_ed25519
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys/class/thermal:/host/sys/class/thermal:ro
+      # Mount a small read-only path on the root filesystem for disk usage reporting (avoids exposing all of /)
+      - /etc/os-release:/host/disk/os-release:ro
+      # Uncomment below if you want the on-demand "Show Processes" SSH button:
+      # - ~/.ssh/id_ed25519:/home/appuser/.ssh/id_ed25519:ro

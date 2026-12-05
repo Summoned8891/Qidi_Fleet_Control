@@ -1,0 +1,56 @@
+# QIDI Fleet Control — Docker Compose
+#
+# Quick start:
+#   1. Run:  docker compose up -d
+#   2. Open: http://localhost:8080  (configure your printers directly in the browser!)
+#
+# Optional profiles (add to COMPOSE_PROFILES in .env or pass --profile):
+#   docker compose --profile go2rtc up -d
+#   docker compose --profile go2rtc --profile spoolman up -d
+
+services:
+  fleet-control:
+    image: ghcr.io/summoned8891/qidi-fleet-control:latest
+    build: .
+    container_name: qidi-fleet-control
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-UTC}
+      - CONFIG_DIR=/app/config
+      - TIMELAPSE_DIR=/data/timelapses
+      - CAMERA_MODE=${CAMERA_MODE:-direct}
+      - SPOOLMAN_URL=${SPOOLMAN_URL:-}
+      - SPOOLMAN_PUBLIC_PORT=${SPOOLMAN_PUBLIC_PORT:-7912}
+      - GO2RTC_PUBLIC_PORT=${GO2RTC_PUBLIC_PORT:-1984}
+    ports:
+      - "${PANEL_PORT:-8080}:8080"
+    volumes:
+      - ./config:/app/config
+      - ${TIMELAPSE_HOST_DIR:-./data/timelapses}:/data/timelapses
+
+  go2rtc:
+    image: alexxit/go2rtc:1.9.9
+    container_name: qidi-go2rtc
+    profiles: ["go2rtc"]
+    restart: unless-stopped
+    ports:
+      - "${GO2RTC_PUBLIC_PORT:-1984}:1984"
+      - "8555:8555/tcp"
+      - "8555:8555/udp"
+    volumes:
+      - ./config/go2rtc:/config
+
+  spoolman:
+    image: ghcr.io/donkie/spoolman:0.22.1
+    container_name: qidi-spoolman
+    profiles: ["spoolman"]
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-UTC}
+    ports:
+      - "${SPOOLMAN_PUBLIC_PORT:-7912}:8000"
+    volumes:
+      - spoolman_data:/home/app/.local/share/spoolman
+
+volumes:
+  spoolman_data:

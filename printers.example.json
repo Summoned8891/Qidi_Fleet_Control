@@ -1,0 +1,24 @@
+{
+  "printers": [
+    {
+      "id": "qidi_1",
+      "name": "QIDI Q2 #1",
+      "ip": "192.168.1.51",
+      "ssh_user": "mks",
+      "moonraker_port": 7125,
+      "fluidd_port": 10088,
+      "go2rtc_stream": "qidi_1",
+      "camera_url": "http://192.168.1.51:10088/webcam/?action=stream"
+    },
+    {
+      "id": "qidi_2",
+      "name": "QIDI Q2 #2",
+      "ip": "192.168.1.52",
+      "ssh_user": "mks",
+      "moonraker_port": 7125,
+      "fluidd_port": 10088,
+      "go2rtc_stream": "qidi_2",
+      "camera_url": "http://192.168.1.52:10088/webcam/?action=stream"
+    }
+  ]
+}

@@ -1,0 +1,2110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <title>QIDI Fleet Control — Klipper Panel</title>
+  <script src="/static/themes.js?v=1"></script>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-elevated: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --card-elevated: #f8fafc;
+        --border: #cbd5e1;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --success: #16a34a;
+        --warning: #d97706;
+        --danger: #dc2626;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 1.25rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .title-group p {
+      margin: 0.15rem 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .btn, a.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.5rem 0.85rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #0b1120; border-color: transparent; }
+    .btn-warning { background: color-mix(in srgb, var(--warning) 18%, var(--card)); border-color: var(--warning); }
+    .btn-danger { background: color-mix(in srgb, var(--danger) 18%, var(--card)); border-color: var(--danger); color: var(--danger); }
+
+    .fleet-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.25rem;
+      display: grid;
+      gap: 1rem;
+      min-width: 0;
+      align-content: start;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .card-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 0;
+    }
+    .card-header h2 {
+      margin: 0;
+      font-size: 1.1rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rename-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.55rem;
+      height: 1.55rem;
+      padding: 0;
+      border-radius: 0.35rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.82rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.7;
+    }
+    .rename-btn:hover {
+      opacity: 1;
+      color: var(--accent);
+      border-color: var(--border);
+      background: var(--card-elevated);
+    }
+    .rename-input {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.95rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      color: var(--text);
+      margin-bottom: 1rem;
+    }
+    .rename-input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+    }
+    .badge.printing { color: var(--success); border-color: var(--success); }
+    .badge.paused { color: var(--warning); border-color: var(--warning); }
+    .badge.error, .badge.offline { color: var(--danger); border-color: var(--danger); }
+    .badge.standby, .badge.complete { color: var(--accent); border-color: var(--accent); }
+
+    .camera-box {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background: #020617;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .camera-box iframe,
+    .camera-box img {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      object-fit: cover;
+      display: block;
+    }
+    .camera-placeholder {
+      text-align: center;
+      padding: 1rem;
+      color: #94a3b8;
+      font-size: 0.85rem;
+    }
+
+    .progress-wrap { display: grid; gap: 0.35rem; }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      min-height: 1.3em;
+    }
+    .filename {
+      color: var(--text);
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    progress {
+      width: 100%;
+      height: 0.65rem;
+      accent-color: var(--accent);
+    }
+
+    .temps-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+    .temp-tile {
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 0.55rem 0.65rem;
+      min-height: 74px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+    .temp-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .temp-val {
+      font-size: 0.98rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      line-height: 1.25;
+    }
+    .temp-target {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 500;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+
+    .spool-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 0.6rem 0.8rem;
+      font-size: 0.85rem;
+      min-height: 44px;
+      white-space: nowrap;
+    }
+    .spool-swatch {
+      width: 0.9rem;
+      height: 0.9rem;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    /* QIDI Box visual spool rack */
+    .qidi-box {
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 0.75rem;
+      display: grid;
+      gap: 0.65rem;
+    }
+    .qidi-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+    }
+    .qidi-box-meta {
+      display: flex;
+      gap: 0.6rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .slot-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      padding: 0.55rem 0.4rem;
+      display: grid;
+      justify-items: center;
+      align-content: start;
+      gap: 0.25rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text);
+      cursor: pointer;
+      width: 100%;
+      min-width: 0;
+      min-height: 122px;
+      overflow: hidden;
+    }
+    .slot-card > span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .slot-card.readonly { cursor: default; }
+    .slot-card:not(.readonly):hover { border-color: var(--accent); }
+    .slot-weight {
+      font-size: 0.68rem;
+      color: var(--accent);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .box-temp-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      padding-top: 0.45rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+    }
+    .box-presets { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .preset-btn {
+      padding: 0.2rem 0.55rem;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border-radius: 0.4rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .preset-btn:hover { border-color: var(--accent); }
+    .preset-btn.active {
+      background: color-mix(in srgb, var(--warning) 24%, var(--card));
+      border-color: var(--warning);
+      color: var(--text);
+    }
+    .spool-picker-list {
+      display: grid;
+      gap: 0.45rem;
+      max-height: 50vh;
+      overflow-y: auto;
+      margin-bottom: 1rem;
+    }
+    .spool-pick-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      width: 100%;
+      text-align: left;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.55rem;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .spool-pick-btn:hover { border-color: var(--accent); }
+    .slot-card.empty { opacity: 0.42; border-style: dashed; }
+    .slot-card.loaded { border-color: var(--success); box-shadow: 0 0 0 1px var(--success); }
+    .slot-spool-svg { width: 34px; height: 34px; }
+    .slot-mat { font-weight: 700; font-size: 0.78rem; }
+    .slot-sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    /* Light & Fan Controls */
+    .controls-box {
+      display: grid;
+      gap: 0.55rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--border);
+    }
+    .controls-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .controls-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .btn-light-on {
+      background: color-mix(in srgb, var(--warning) 24%, var(--card));
+      border-color: var(--warning);
+      color: var(--text);
+    }
+    .fans-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .fan-tile {
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      padding: 0.5rem 0.65rem;
+      display: grid;
+      gap: 0.35rem;
+    }
+    .fan-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem;
+      font-size: 0.78rem;
+    }
+    .fan-toggle {
+      padding: 0.15rem 0.45rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border-radius: 0.35rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .fan-toggle.active { border-color: var(--accent); color: var(--accent); }
+    .fan-slider { width: 100%; accent-color: var(--accent); margin: 0; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--border);
+      min-height: 44px;
+    }
+    .actions .btn {
+      padding: 0.42rem 0.68rem;
+      font-size: 0.8rem;
+    }
+
+    .timelapse-details > summary,
+    .collapsible-details > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      user-select: none;
+    }
+    .timelapse-details > summary::-webkit-details-marker,
+    .collapsible-details > summary::-webkit-details-marker { display: none; }
+    .timelapse-summary-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+    .timelapse-chevron {
+      display: inline-block;
+      transition: transform 0.2s ease;
+      color: var(--accent);
+      font-size: 0.9rem;
+    }
+    .timelapse-details[open] .timelapse-chevron,
+    .collapsible-details[open] .timelapse-chevron {
+      transform: rotate(90deg);
+    }
+    .timelapse-body {
+      display: grid;
+      gap: 0.75rem;
+      margin-top: 0.85rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border);
+    }
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+      gap: 0.9rem;
+    }
+    .telemetry-card {
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 0.85rem;
+      display: grid;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+    .telemetry-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .telemetry-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 0.45rem;
+      font-size: 0.8rem;
+    }
+    .stat-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.4rem 0.55rem;
+    }
+    .stat-pill .k { color: var(--muted); font-size: 0.7rem; display: block; }
+    .stat-pill .v { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .chart-canvas {
+      width: 100%;
+      height: 140px;
+      display: block;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.55rem;
+    }
+    .temp-chart-canvas {
+      width: 100%;
+      height: 185px;
+      display: block;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.55rem;
+    }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .legend-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex-shrink: 0; }
+    .disk-row { display: grid; gap: 0.25rem; font-size: 0.78rem; }
+    .disk-row-top { display: flex; justify-content: space-between; gap: 0.5rem; }
+    .proc-list {
+      display: grid;
+      gap: 0.25rem;
+      font-size: 0.76rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+    }
+    .proc-row { display: flex; justify-content: space-between; gap: 0.5rem; }
+    .timelapse-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+    .timelapse-list { display: grid; gap: 0.5rem; }
+    .timelapse-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.6rem 0.8rem;
+      border-radius: 0.65rem;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      word-break: break-word;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 2.25rem 1.25rem;
+      justify-items: center;
+    }
+    .empty-state code {
+      background: var(--card-elevated);
+      padding: 0.15rem 0.45rem;
+      border-radius: 0.35rem;
+      border: 1px solid var(--border);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--card-elevated);
+      color: var(--text);
+      border: 1px solid var(--accent);
+      border-radius: 0.65rem;
+      padding: 0.6rem 1rem;
+      font-size: 0.85rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      z-index: 1000;
+      max-width: calc(100vw - 1.5rem);
+      text-align: center;
+    }
+
+    /* Settings Modal Form */
+    dialog#settings-dialog:modal {
+      max-width: 720px;
+      width: calc(100% - 1.5rem);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.7rem;
+      margin-bottom: 0.9rem;
+    }
+    .field {
+      display: grid;
+      gap: 0.25rem;
+      font-size: 0.8rem;
+    }
+    .field label { color: var(--muted); font-weight: 600; }
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select {
+      width: 100%;
+      padding: 0.45rem 0.6rem;
+      border-radius: 0.45rem;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .printer-row-card {
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 0.75rem;
+      display: grid;
+      gap: 0.6rem;
+    }
+    .printer-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      margin: 0.35rem 0;
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 0.75rem; gap: 0.9rem; }
+      header { gap: 0.6rem; padding-bottom: 0.75rem; }
+      .nav-links { width: 100%; }
+      .nav-links .btn { flex: 1 1 auto; font-size: 0.8rem; padding: 0.45rem 0.65rem; }
+      .card { padding: 0.9rem; gap: 0.8rem; border-radius: 0.85rem; }
+      .temps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fans-grid { grid-template-columns: 1fr; }
+      .spool-bar, .controls-head, .qidi-box-head, .box-temp-bar { flex-wrap: wrap; }
+      .actions .btn-push-right { margin-left: 0 !important; }
+      .actions .btn { flex: 1 1 auto; }
+    }
+    @media (max-width: 460px) {
+      .slots-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    dialog:modal {
+      overscroll-behavior: contain;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      max-width: 420px;
+      width: calc(100% - 2rem);
+    }
+    dialog::backdrop {
+      background: rgba(2, 6, 23, 0.7);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    dialog h1 { margin: 0 0 0.5rem; font-size: 1.15rem; }
+    dialog p { margin: 0 0 1.25rem; font-size: 0.9rem; color: var(--muted); }
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+    }
+  </style>
+  <link rel="stylesheet" href="/static/themes.css?v=1" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1 id="app-title">QIDI Fleet Control</h1>
+        <p id="last-updated">Connecting to Moonraker...</p>
+      </div>
+      <nav class="nav-links" aria-label="Quick links">
+        <a id="link-spoolman" class="btn" href="#" target="_blank" rel="noopener" hidden>Spoolman</a>
+        <a id="link-go2rtc" class="btn" href="#" target="_blank" rel="noopener" hidden>go2rtc Streams</a>
+        <button id="btn-test-conn" type="button" class="btn">Test Connection</button>
+        <button id="btn-toggle-cams" type="button" class="btn">Show Live Cameras</button>
+        <button id="btn-open-settings" type="button" class="btn">Settings</button>
+        <select id="theme-select" class="btn theme-select" aria-label="Select UI theme"></select>
+      </nav>
+    </header>
+
+    <main id="fleet" class="fleet-grid"></main>
+
+    <section class="card" aria-label="System and Resource Monitoring">
+      <details id="system-details" class="collapsible-details">
+        <summary>
+          <span class="timelapse-summary-title">
+            <span class="timelapse-chevron" aria-hidden="true">▸</span>
+            <span>System &amp; Resource Monitoring</span>
+            <span id="sys-summary-badge" class="badge">Loading…</span>
+          </span>
+          <span style="font-size:0.8rem;color:var(--muted)">CPU, RAM, Disk, Network &amp; Processes</span>
+        </summary>
+        <div class="timelapse-body">
+          <div id="telemetry-grid" class="telemetry-grid">
+            <div style="font-size:0.85rem;color:var(--muted)">Collecting system metrics...</div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="card" aria-label="Temperature Charts">
+      <details id="temp-charts-details" class="collapsible-details">
+        <summary>
+          <span class="timelapse-summary-title">
+            <span class="timelapse-chevron" aria-hidden="true">▸</span>
+            <span>Temperature History Charts</span>
+            <span id="temp-summary-badge" class="badge">1h live</span>
+          </span>
+          <span style="font-size:0.8rem;color:var(--muted)">Nozzle, Bed, Chamber &amp; QIDI Box</span>
+        </summary>
+        <div class="timelapse-body">
+          <div id="temp-charts-grid" class="telemetry-grid">
+            <div style="font-size:0.85rem;color:var(--muted)">Collecting temperature history...</div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section id="timelapse-section" class="card" aria-label="Timelapse Archive" hidden>
+      <details id="timelapse-details" class="timelapse-details">
+        <summary>
+          <span class="timelapse-summary-title">
+            <span class="timelapse-chevron" aria-hidden="true">▸</span>
+            <span>Timelapse Archive</span>
+            <span id="tl-count" class="badge">0</span>
+          </span>
+          <span style="font-size:0.8rem;color:var(--muted)">Click to expand</span>
+        </summary>
+        <div class="timelapse-body">
+          <div class="timelapse-toolbar">
+            <span id="tl-subtitle" style="font-size:0.8rem;color:var(--muted)">Archived timelapses</span>
+            <button id="btn-sync-tl" type="button" class="btn">Sync Now</button>
+          </div>
+          <div id="timelapse-list" class="timelapse-list">
+            <div style="font-size:0.85rem;color:var(--muted)">Loading archived timelapses...</div>
+          </div>
+        </div>
+      </details>
+    </section>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Confirmation modal -->
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h1 id="confirm-title">Confirm action</h1>
+    <p id="confirm-message">Are you sure?</p>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" class="btn" autofocus>Cancel</button>
+      <button value="confirm" id="confirm-ok-btn" class="btn btn-danger">Confirm</button>
+    </form>
+  </dialog>
+
+  <!-- Rename Printer modal -->
+  <dialog id="rename-dialog" aria-labelledby="rename-title">
+    <h1 id="rename-title">Rename Printer</h1>
+    <p id="rename-sub">Saved permanently in <code>config/printers.json</code> across all devices.</p>
+    <form id="rename-form">
+      <input id="rename-input" class="rename-input" type="text" maxlength="48" required autocomplete="off" />
+      <div class="dialog-actions">
+        <button type="button" id="btn-rename-cancel" class="btn">Cancel</button>
+        <button type="submit" id="btn-rename-save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Connection Test modal -->
+  <dialog id="nettest-dialog" aria-labelledby="nettest-title">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.4rem">
+      <h1 id="nettest-title" style="margin:0">Connection Test</h1>
+      <span id="nettest-quality" class="badge standby">Ready</span>
+    </div>
+    <p id="nettest-status" style="margin:0 0 1rem">Measures latency, jitter &amp; throughput between this browser and the Fleet Control host (~3 MB transfer).</p>
+    <div class="telemetry-stats" style="margin-bottom:1.1rem">
+      <div class="stat-pill"><span class="k">Latency (avg / min)</span><span class="v" id="nt-ping">—</span></div>
+      <div class="stat-pill"><span class="k">Jitter</span><span class="v" id="nt-jitter">—</span></div>
+      <div class="stat-pill"><span class="k">Download (host &rarr; you)</span><span class="v" id="nt-down">—</span></div>
+      <div class="stat-pill"><span class="k">Upload (you &rarr; host)</span><span class="v" id="nt-up">—</span></div>
+    </div>
+    <form method="dialog" class="dialog-actions">
+      <button type="button" id="btn-nettest-run" class="btn btn-primary" style="margin-right:auto">Run Again</button>
+      <button value="cancel" class="btn" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <!-- Spoolman slot assignment modal -->
+  <dialog id="spool-dialog" aria-labelledby="spool-dialog-title">
+    <h1 id="spool-dialog-title">Assign Spoolman Spool</h1>
+    <p id="spool-dialog-sub">Select a spool from Spoolman to sync its color &amp; Orca profile ID to this QIDI Box slot.</p>
+    <div id="spool-picker-list" class="spool-picker-list"></div>
+    <form method="dialog" class="dialog-actions">
+      <button type="button" id="btn-unlink-spool" class="btn btn-danger" style="margin-right:auto">Unlink Slot</button>
+      <button value="cancel" class="btn" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <!-- Fleet Settings & First-Run Setup modal -->
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <h1 id="settings-title">Fleet Setup &amp; Settings</h1>
+    <p style="margin-bottom:1rem">Configure your printers, cameras, Spoolman, and timelapse archiving directly in the browser. Changes are saved to <code>config/printers.json</code> and <code>config/settings.json</code> and applied immediately.</p>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.55rem">
+      <strong style="font-size:0.95rem">Printers</strong>
+      <button type="button" id="btn-add-printer-row" class="btn btn-primary" style="padding:0.35rem 0.7rem;font-size:0.8rem">+ Add Printer</button>
+    </div>
+    <div id="settings-printers-list" style="display:grid;gap:0.65rem;margin-bottom:1.1rem"></div>
+
+    <strong style="display:block;font-size:0.95rem;margin-bottom:0.55rem">General &amp; Integrations</strong>
+    <div class="form-grid">
+      <div class="field">
+        <label for="set-app-title">Dashboard Title</label>
+        <input id="set-app-title" type="text" placeholder="QIDI Fleet Control" />
+      </div>
+      <div class="field">
+        <label for="set-host-label">Host Display Label</label>
+        <input id="set-host-label" type="text" placeholder="Fleet Host" />
+      </div>
+      <div class="field">
+        <label for="set-camera-mode">Camera Mode</label>
+        <select id="set-camera-mode">
+          <option value="direct">Direct MJPEG (simplest / localhost)</option>
+          <option value="go2rtc">go2rtc WebRTC/MSE (Docker offload)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="set-go2rtc-port">go2rtc Public Port</label>
+        <input id="set-go2rtc-port" type="number" min="1" max="65535" value="1984" />
+      </div>
+      <div class="field">
+        <label for="set-spoolman-url">Spoolman Internal URL (empty = disabled)</label>
+        <input id="set-spoolman-url" type="text" placeholder="http://spoolman:8000 or http://192.168.1.10:7912" />
+      </div>
+      <div class="field">
+        <label for="set-spoolman-public-url">Spoolman Browser URL (optional)</label>
+        <input id="set-spoolman-public-url" type="text" placeholder="Leave blank to use http://<host>:7912" />
+      </div>
+    </div>
+
+    <label class="check-row">
+      <input id="set-tl-enabled" type="checkbox" checked />
+      <span>Enable automatic timelapse archiving from Moonraker</span>
+    </label>
+    <label class="check-row" style="margin-bottom:1rem">
+      <input id="set-tl-delete" type="checkbox" />
+      <span style="color:var(--warning)">Delete timelapse from printer after verified copy (leave unchecked until verified)</span>
+    </label>
+
+    <div id="settings-error" style="color:var(--danger);font-size:0.85rem;margin-bottom:0.75rem" hidden></div>
+
+    <div class="dialog-actions">
+      <button type="button" id="btn-settings-cancel" class="btn">Cancel</button>
+      <button type="button" id="btn-settings-save" class="btn btn-primary">Save &amp; Apply</button>
+    </div>
+  </dialog>
+
+  <script>
+    const host = window.location.hostname;
+    let camerasVisible = false;
+    let pendingAction = null;
+    let appConfig = {
+      app_title: 'QIDI Fleet Control',
+      host_label: 'Fleet Host',
+      camera_mode: 'direct',
+      go2rtc_port: 1984,
+      go2rtc_public_url: '',
+      spoolman_enabled: false,
+      spoolman_port: 7912,
+      spoolman_public_url: '',
+      timelapse_enabled: true,
+    };
+
+    const dialog = document.getElementById('confirm-dialog');
+    const confirmTitle = document.getElementById('confirm-title');
+    const confirmMsg = document.getElementById('confirm-message');
+    const confirmOkBtn = document.getElementById('confirm-ok-btn');
+
+    const spoolDialog = document.getElementById('spool-dialog');
+    const spoolDialogTitle = document.getElementById('spool-dialog-title');
+    const spoolPickerList = document.getElementById('spool-picker-list');
+    const btnUnlinkSpool = document.getElementById('btn-unlink-spool');
+    let activeSlotTarget = null;
+
+    const settingsDialog = document.getElementById('settings-dialog');
+    const settingsPrintersList = document.getElementById('settings-printers-list');
+    const settingsError = document.getElementById('settings-error');
+
+    function apiPost(url, jsonBody = undefined, rawHeaders = {}) {
+      const headers = { 'X-Fleet-Control': '1', ...rawHeaders };
+      const opts = { method: 'POST', headers };
+      if (jsonBody !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(jsonBody);
+      }
+      return fetch(url, opts);
+    }
+
+    function formatDuration(sec) {
+      if (sec == null || !isFinite(sec)) return '—';
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      return h > 0 ? `${h}h ${m}m` : `${m}m ${s}s`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function askConfirm(title, message, okLabel, onConfirm) {
+      confirmTitle.textContent = title;
+      confirmMsg.textContent = message;
+      confirmOkBtn.textContent = okLabel;
+      pendingAction = onConfirm;
+      dialog.showModal();
+    }
+
+    dialog.addEventListener('close', () => {
+      const choice = dialog.returnValue;
+      dialog.returnValue = '';
+      if (choice === 'confirm' && typeof pendingAction === 'function') {
+        pendingAction();
+      }
+      pendingAction = null;
+    });
+
+    async function sendAction(printerId, action) {
+      try {
+        const res = await apiPost(`/api/printer/${encodeURIComponent(printerId)}/action/${encodeURIComponent(action)}`);
+        if (!res.ok) throw new Error(await res.text());
+        await refreshStatus();
+      } catch (err) {
+        alert(`Action failed: ${err.message}`);
+      }
+    }
+
+    async function toggleLight(printerId, nextState) {
+      try {
+        const res = await apiPost(`/api/printer/${encodeURIComponent(printerId)}/light`, { on: nextState });
+        if (!res.ok) throw new Error(await res.text());
+        await refreshStatus();
+      } catch (err) {
+        alert(`Light control failed: ${err.message}`);
+      }
+    }
+
+    async function setFan(printerId, fanKey, pct) {
+      try {
+        const speed = Math.max(0, Math.min(1, Number(pct) / 100));
+        const res = await apiPost(`/api/printer/${encodeURIComponent(printerId)}/fan`, { fan: fanKey, speed });
+        if (!res.ok) throw new Error(await res.text());
+        await refreshStatus();
+      } catch (err) {
+        alert(`Fan control failed: ${err.message}`);
+      }
+    }
+
+    function spoolSvg(color) {
+      const safeColor = escapeHtml(color || '#64748b');
+      return `
+        <svg class="slot-spool-svg" viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="18" cy="18" r="15" fill="${safeColor}" stroke="rgba(148,163,184,0.65)" stroke-width="2"/>
+          <circle cx="18" cy="18" r="6" fill="var(--card)" stroke="rgba(148,163,184,0.8)" stroke-width="1.5"/>
+          <circle cx="18" cy="18" r="2.2" fill="var(--muted)"/>
+        </svg>`;
+    }
+
+    async function assignSlotSpool(printerId, slotIndex, spoolId) {
+      try {
+        const res = await apiPost(`/api/printer/${encodeURIComponent(printerId)}/slot/${slotIndex}`, { spool_id: spoolId });
+        if (!res.ok) throw new Error(await res.text());
+        spoolDialog.close();
+        await refreshStatus();
+      } catch (err) {
+        alert(`Slot sync failed: ${err.message}`);
+      }
+    }
+
+    async function openSlotPicker(printerId, printerName, globalSlotIndex, displaySlotNum) {
+      if (!appConfig.spoolman_enabled) {
+        showToast('Spoolman integration is disabled. Enable it in Settings to link spools.');
+        return;
+      }
+      activeSlotTarget = { printerId, globalSlotIndex };
+      spoolDialogTitle.textContent = `${printerName} — Slot ${displaySlotNum}`;
+      spoolPickerList.innerHTML = `<div style="font-size:0.85rem;color:var(--muted)">Loading spools from Spoolman...</div>`;
+      spoolDialog.showModal();
+      try {
+        const res = await fetch('/api/spools');
+        const data = await res.json();
+        const spools = data.spools || [];
+        if (spools.length === 0) {
+          spoolPickerList.innerHTML = `<div style="font-size:0.85rem;color:var(--muted)">No spools found in Spoolman yet. Add your spools in Spoolman first!</div>`;
+          return;
+        }
+        spoolPickerList.innerHTML = spools.map(sp => `
+          <button type="button" class="spool-pick-btn" data-spool-pick="${sp.id}">
+            <span style="display:flex;align-items:center;gap:0.55rem;min-width:0">
+              <span class="spool-swatch" style="background:#${escapeHtml(sp.color_hex || '64748b')}"></span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                <strong>${escapeHtml(sp.material || 'Filament')}</strong> — ${escapeHtml(sp.vendor ? sp.vendor + ' ' : '')}${escapeHtml(sp.name)}
+                <span style="display:block;font-size:0.72rem;color:var(--muted)">Orca ID: ${escapeHtml(sp.orca_id)}</span>
+              </span>
+            </span>
+            <span style="font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600;flex-shrink:0">${sp.remaining_weight} g</span>
+          </button>
+        `).join('');
+      } catch (err) {
+        spoolPickerList.innerHTML = `<div style="font-size:0.85rem;color:var(--danger)">Failed to load Spoolman: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    spoolPickerList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-spool-pick]');
+      if (!btn || !activeSlotTarget) return;
+      assignSlotSpool(activeSlotTarget.printerId, activeSlotTarget.globalSlotIndex, Number(btn.dataset.spoolPick));
+    });
+
+    btnUnlinkSpool.addEventListener('click', () => {
+      if (activeSlotTarget) {
+        assignSlotSpool(activeSlotTarget.printerId, activeSlotTarget.globalSlotIndex, null);
+      }
+    });
+
+    async function setBoxTemp(printerId, target) {
+      try {
+        const res = await apiPost(`/api/printer/${encodeURIComponent(printerId)}/box-temp`, { target: Number(target) });
+        if (!res.ok) throw new Error(await res.text());
+        await refreshStatus();
+      } catch (err) {
+        alert(`Box heater failed: ${err.message}`);
+      }
+    }
+
+    function renderBoxesHtml(printer) {
+      const boxes = printer.boxes;
+      if (!boxes || boxes.length === 0) return '';
+      const canPick = !!appConfig.spoolman_enabled;
+      const presets = [
+        { label: 'OFF', val: 0 },
+        { label: '45°C', val: 45 },
+        { label: '55°C', val: 55 },
+        { label: '65°C', val: 65 }
+      ];
+      return boxes.map(box => `
+        <div class="qidi-box">
+          <div class="qidi-box-head">
+            <strong>QIDI Box #${box.index}</strong>
+            <div class="qidi-box-meta">
+              <span>${box.humidity != null ? `${box.humidity}% RH` : '—'}</span>
+              <span>${box.temp}°C${box.target_temp > 0 ? ` / ${box.target_temp}°C` : ''}</span>
+              ${box.drying ? `<strong style="color:var(--warning)">HEATING</strong>` : ''}
+            </div>
+          </div>
+          <div class="slots-grid">
+            ${(box.slots || []).map(s => `
+              <button type="button" class="slot-card ${s.loaded ? 'loaded' : ''} ${!s.inserted ? 'empty' : ''} ${canPick ? '' : 'readonly'}"
+                ${canPick ? `data-slot-picker="1" data-printer-id="${escapeHtml(printer.id)}" data-printer-name="${escapeHtml(printer.name)}" data-slot-global="${s.global_index}" data-slot-num="${s.index}"` : ''}
+                title="${canPick ? `Click to assign Spoolman spool to Slot ${s.index}` : `Slot ${s.index}`}">
+                <span class="slot-sub">Slot ${s.index}${s.loaded ? ' • Active' : ''}</span>
+                ${spoolSvg(s.color)}
+                <span class="slot-mat">${s.inserted ? escapeHtml(s.material) : 'Empty'}</span>
+                <span class="slot-sub">${s.spool_name ? escapeHtml(s.spool_name) : (s.inserted ? escapeHtml(s.vendor || s.color) : (canPick ? 'Click to link' : '—'))}</span>
+                ${s.remaining_weight != null ? `<span class="slot-weight">${s.remaining_weight} g</span>` : ''}
+              </button>
+            `).join('')}
+          </div>
+          ${box.index === 1 ? `
+            <div class="box-temp-bar">
+              <span style="color:var(--muted)">Box Heater:</span>
+              <div class="box-presets">
+                ${presets.map(pr => `
+                  <button type="button" class="preset-btn ${Math.round(box.target_temp) === pr.val ? 'active' : ''}"
+                    data-box-temp="${pr.val}" data-printer-id="${escapeHtml(printer.id)}">${pr.label}</button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderControlsHtml(p) {
+      if (!p.online) return '';
+      const lightLabel = p.caselight ? 'Chamber Light: ON' : 'Chamber Light: OFF';
+      const fansHtml = (p.fans || []).map(f => `
+        <div class="fan-tile">
+          <div class="fan-top">
+            <span>${escapeHtml(f.label)}</span>
+            <button type="button" class="fan-toggle ${f.speed > 0 ? 'active' : ''}"
+              data-fan-toggle="1" data-printer-id="${escapeHtml(p.id)}" data-fan-key="${escapeHtml(f.key)}" data-fan-val="${f.speed > 0 ? 0 : 100}">
+              ${f.speed}%
+            </button>
+          </div>
+          <input class="fan-slider" type="range" min="0" max="100" step="5" value="${f.speed}"
+            data-fan-slider="1" data-printer-id="${escapeHtml(p.id)}" data-fan-key="${escapeHtml(f.key)}"
+            aria-label="${escapeHtml(f.label)} speed" />
+        </div>
+      `).join('');
+
+      return `
+        <div class="controls-box">
+          <div class="controls-head">
+            <span class="controls-title">Light &amp; Fans</span>
+            <button type="button" class="btn ${p.caselight ? 'btn-light-on' : ''}"
+              data-light-toggle="1" data-printer-id="${escapeHtml(p.id)}" data-light-next="${p.caselight ? '0' : '1'}">
+              ${lightLabel}
+            </button>
+          </div>
+          <div class="fans-grid">${fansHtml}</div>
+        </div>
+      `;
+    }
+
+    function getGo2rtcBaseUrl() {
+      if (appConfig.go2rtc_public_url) return appConfig.go2rtc_public_url;
+      if (window.location.protocol === 'https:') return '/go2rtc';
+      return `http://${host}:${appConfig.go2rtc_port}`;
+    }
+
+    function getSpoolmanPublicUrl() {
+      if (appConfig.spoolman_public_url) return appConfig.spoolman_public_url;
+      return `http://${host}:${appConfig.spoolman_port}`;
+    }
+
+    function syncCameraBox(card, printer) {
+      const box = card.querySelector('.camera-box');
+      const hasStream = !!(box.querySelector('iframe') || box.querySelector('img'));
+      if (camerasVisible && !hasStream) {
+        if (appConfig.camera_mode === 'go2rtc') {
+          const go2rtcBase = getGo2rtcBaseUrl();
+          box.innerHTML = `<iframe src="${escapeHtml(go2rtcBase)}/stream.html?src=${encodeURIComponent(printer.go2rtc_stream)}&mode=webrtc,mse,mjpeg" allow="autoplay"></iframe>`;
+        } else {
+          const img = document.createElement('img');
+          img.src = printer.camera_url;
+          img.alt = `${printer.name} camera`;
+          img.addEventListener('error', () => {
+            const ph = document.createElement('div');
+            ph.className = 'camera-placeholder';
+            ph.textContent = 'Camera stream unavailable.';
+            img.replaceWith(ph);
+          });
+          box.innerHTML = '';
+          box.appendChild(img);
+        }
+      } else if (!camerasVisible && hasStream) {
+        const modeHint = appConfig.camera_mode === 'go2rtc' ? 'via go2rtc' : 'directly from printer';
+        box.innerHTML = `<div class="camera-placeholder">Live camera paused (saves bandwidth &amp; printer CPU).<br/>Click <strong>Show Live Cameras</strong> above to stream ${modeHint}.</div>`;
+      }
+    }
+
+    function renderFleet(printers) {
+      const fleetEl = document.getElementById('fleet');
+      const activeIds = new Set((printers || []).map(p => p.id));
+      fleetEl.querySelectorAll('article[data-printer]').forEach(el => {
+        if (!activeIds.has(el.dataset.printer)) el.remove();
+      });
+
+      if (!printers || printers.length === 0) {
+        if (!fleetEl.querySelector('.empty-state')) {
+          fleetEl.innerHTML = `
+            <div class="card empty-state">
+              <h2 style="margin:0">Welcome to QIDI Fleet Control</h2>
+              <p style="color:var(--muted);margin:0;max-width:540px">
+                No printers are configured yet. Click below to add your Klipper / QIDI printers by IP address,
+                test Moonraker connectivity, and optionally enable Spoolman or go2rtc — no scripts required.
+              </p>
+              <button type="button" class="btn btn-primary" data-open-settings="1">Configure Fleet Now</button>
+            </div>
+          `;
+        }
+        return;
+      }
+      const emptyEl = fleetEl.querySelector('.empty-state');
+      if (emptyEl) emptyEl.remove();
+
+      printers.forEach(p => {
+        const stateClass = ['printing', 'paused', 'error', 'offline', 'standby', 'complete'].includes(p.state)
+          ? p.state : 'standby';
+
+        const tempsHtml = Object.entries(p.temps || {}).map(([label, t]) => `
+          <div class="temp-tile">
+            <div class="temp-label">${escapeHtml(label)}</div>
+            <div class="temp-val">${t.actual}°C <span class="temp-target">/ ${t.target}°C</span></div>
+          </div>
+        `).join('') || `<div class="temp-tile"><div class="temp-label">Sensors</div><div class="temp-val">—</div></div>`;
+
+        const spoolHtml = p.spool
+          ? `<div style="display:flex;align-items:center;gap:0.5rem;min-width:0">
+               <span class="spool-swatch" style="background:#${escapeHtml(p.spool.color_hex || '64748b')}"></span>
+               <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                 <strong>${escapeHtml(p.spool.material || 'Filament')}</strong> — ${escapeHtml(p.spool.name)}
+               </span>
+             </div>
+             <span style="font-variant-numeric:tabular-nums;color:var(--muted)">${p.spool.remaining_weight ?? '—'} g</span>`
+          : `<span style="color:var(--muted)">No active Spoolman spool linked</span>`;
+
+        const isPrinting = p.state === 'printing';
+        const isPaused = p.state === 'paused';
+
+        const actionsHtml = `
+          ${isPrinting ? `<button type="button" class="btn btn-warning" data-printer-action="pause" data-printer-id="${escapeHtml(p.id)}">Pause</button>` : ''}
+          ${isPaused ? `<button type="button" class="btn btn-primary" data-printer-action="resume" data-printer-id="${escapeHtml(p.id)}">Resume</button>` : ''}
+          ${(isPrinting || isPaused) ? `<button type="button" class="btn btn-danger" data-printer-action="cancel" data-printer-id="${escapeHtml(p.id)}" data-printer-name="${escapeHtml(p.name)}">Cancel Print</button>` : ''}
+          <button type="button" class="btn btn-danger" ${p.online ? '' : 'disabled'} data-printer-action="emergency_stop" data-printer-id="${escapeHtml(p.id)}" data-printer-name="${escapeHtml(p.name)}">E-Stop</button>
+          <a class="btn btn-push-right" style="margin-left:auto" href="/printer/${encodeURIComponent(p.id)}">Calibration &amp; Motion</a>
+          <a class="btn" href="${escapeHtml(p.ssh_url)}" data-ssh-cmd="${escapeHtml(p.ssh_command)}" title="Open SSH client &amp; copy: ${escapeHtml(p.ssh_command)}">SSH</a>
+          <a class="btn" href="${escapeHtml(p.fluidd_url)}" target="_blank" rel="noopener">Fluidd &rarr;</a>
+        `;
+
+        let card = fleetEl.querySelector(`article[data-printer="${CSS.escape(p.id)}"]`);
+        if (!card) {
+          const modeHint = appConfig.camera_mode === 'go2rtc' ? 'via go2rtc' : 'directly from printer';
+          card = document.createElement('article');
+          card.className = 'card';
+          card.dataset.printer = p.id;
+          card.innerHTML = `
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <h2 class="p-name"></h2>
+                <button type="button" class="rename-btn p-rename" data-rename-printer="1" title="Rename printer" aria-label="Rename printer">✎</button>
+              </div>
+              <span class="badge p-badge"></span>
+            </div>
+            <div class="camera-box">
+              <div class="camera-placeholder">Live camera paused (saves bandwidth &amp; printer CPU).<br/>Click <strong>Show Live Cameras</strong> above to stream ${modeHint}.</div>
+            </div>
+            <div class="progress-wrap">
+              <div class="progress-meta">
+                <span class="filename p-file"></span>
+                <strong class="p-pct"></strong>
+              </div>
+              <progress class="p-bar" value="0" max="100"></progress>
+              <div class="progress-meta">
+                <span class="p-elapsed"></span>
+                <span class="p-eta"></span>
+              </div>
+            </div>
+            <div class="temps-grid p-temps"></div>
+            <div class="p-boxes"></div>
+            <div class="spool-bar p-spool"></div>
+            <div class="p-controls"></div>
+            <div class="actions p-actions"></div>
+          `;
+          fleetEl.appendChild(card);
+        }
+
+        card.querySelector('.p-name').textContent = p.name;
+        const renameBtn = card.querySelector('.p-rename');
+        if (renameBtn) {
+          renameBtn.dataset.printerId = p.id;
+          renameBtn.dataset.printerName = p.name;
+        }
+        const badge = card.querySelector('.p-badge');
+        badge.className = `badge p-badge ${stateClass}`;
+        badge.textContent = p.state;
+
+        syncCameraBox(card, p);
+
+        const fileEl = card.querySelector('.p-file');
+        fileEl.textContent = p.filename || 'Idle — no active print';
+        fileEl.title = p.filename || '';
+        card.querySelector('.p-pct').textContent = `${p.progress}%`;
+        card.querySelector('.p-bar').value = p.progress;
+        card.querySelector('.p-elapsed').textContent = `Elapsed: ${formatDuration(p.print_duration)}`;
+        card.querySelector('.p-eta').textContent = `ETA: ${formatDuration(p.eta_seconds)}`;
+        card.querySelector('.p-temps').innerHTML = tempsHtml;
+        card.querySelector('.p-boxes').innerHTML = renderBoxesHtml(p);
+
+        const spoolEl = card.querySelector('.p-spool');
+        spoolEl.hidden = !appConfig.spoolman_enabled;
+        if (appConfig.spoolman_enabled) {
+          spoolEl.innerHTML = spoolHtml;
+        }
+
+        if (!card.querySelector('.p-controls input:active')) {
+          card.querySelector('.p-controls').innerHTML = renderControlsHtml(p);
+        }
+        card.querySelector('.p-actions').innerHTML = actionsHtml;
+      });
+    }
+
+    // Delegated click & change handlers for fleet cards (avoids inline onclick XSS / apostrophe bugs)
+    const fleetContainer = document.getElementById('fleet');
+    fleetContainer.addEventListener('click', (e) => {
+      const openSetBtn = e.target.closest('[data-open-settings]');
+      if (openSetBtn) { openSettingsModal(); return; }
+
+      const renameBtn = e.target.closest('[data-rename-printer]');
+      if (renameBtn) { openRenameDialog(renameBtn.dataset.printerId, renameBtn.dataset.printerName); return; }
+
+      const actionBtn = e.target.closest('[data-printer-action]');
+      if (actionBtn) {
+        const pid = actionBtn.dataset.printerId;
+        const act = actionBtn.dataset.printerAction;
+        const name = actionBtn.dataset.printerName || pid;
+        if (act === 'cancel') {
+          askConfirm(`Cancel print on ${name}?`, 'This will abort the current print job immediately.', 'Cancel Print', () => sendAction(pid, 'cancel'));
+        } else if (act === 'emergency_stop') {
+          askConfirm(`EMERGENCY STOP ${name}?`, 'This immediately shuts down Klipper heaters and steppers. Only use in an emergency.', 'EMERGENCY STOP', () => sendAction(pid, 'emergency_stop'));
+        } else {
+          sendAction(pid, act);
+        }
+        return;
+      }
+
+      const slotBtn = e.target.closest('[data-slot-picker]');
+      if (slotBtn) {
+        openSlotPicker(slotBtn.dataset.printerId, slotBtn.dataset.printerName, Number(slotBtn.dataset.slotGlobal), Number(slotBtn.dataset.slotNum));
+        return;
+      }
+
+      const boxTempBtn = e.target.closest('[data-box-temp]');
+      if (boxTempBtn) {
+        setBoxTemp(boxTempBtn.dataset.printerId, Number(boxTempBtn.dataset.boxTemp));
+        return;
+      }
+
+      const lightBtn = e.target.closest('[data-light-toggle]');
+      if (lightBtn) {
+        toggleLight(lightBtn.dataset.printerId, lightBtn.dataset.lightNext === '1');
+        return;
+      }
+
+      const fanBtn = e.target.closest('[data-fan-toggle]');
+      if (fanBtn) {
+        setFan(fanBtn.dataset.printerId, fanBtn.dataset.fanKey, Number(fanBtn.dataset.fanVal));
+        return;
+      }
+
+      const sshLink = e.target.closest('[data-ssh-cmd]');
+      if (sshLink) {
+        handleSshConnect(sshLink.dataset.sshCmd);
+      }
+    });
+
+    fleetContainer.addEventListener('change', (e) => {
+      const slider = e.target.closest('[data-fan-slider]');
+      if (slider) {
+        setFan(slider.dataset.printerId, slider.dataset.fanKey, Number(slider.value));
+      }
+    });
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+    }
+
+    function handleSshConnect(cmd) {
+      if (cmd && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cmd).then(() => {
+          showToast(`SSH command copied: ${cmd}`);
+        }).catch(() => {
+          showToast(`SSH: ${cmd}`);
+        });
+      } else if (cmd) {
+        showToast(`SSH: ${cmd}`);
+      }
+    }
+
+    const renameDialog = document.getElementById('rename-dialog');
+    const renameForm = document.getElementById('rename-form');
+    const renameInput = document.getElementById('rename-input');
+    const btnRenameCancel = document.getElementById('btn-rename-cancel');
+    const btnRenameSave = document.getElementById('btn-rename-save');
+    let renameTargetId = null;
+
+    function openRenameDialog(printerId, currentName) {
+      renameTargetId = printerId;
+      renameInput.value = currentName || '';
+      renameDialog.showModal();
+      renameInput.focus();
+      renameInput.select();
+    }
+
+    btnRenameCancel.addEventListener('click', () => renameDialog.close());
+    renameForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nextName = renameInput.value.trim();
+      if (!renameTargetId || !nextName) return;
+      btnRenameSave.disabled = true;
+      try {
+        const res = await apiPost(`/api/printer/${encodeURIComponent(renameTargetId)}/rename`, { name: nextName });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        renameDialog.close();
+        showToast(`Renamed to: ${data.name}`);
+        await Promise.all([refreshStatus(), refreshTelemetry()]);
+      } catch (err) {
+        alert(`Rename failed: ${err.message}`);
+      } finally {
+        btnRenameSave.disabled = false;
+      }
+    });
+
+    // ---- Web Settings / First-Run Setup UI ----
+    function addPrinterRow(p = {}) {
+      const idx = settingsPrintersList.children.length + 1;
+      const row = document.createElement('div');
+      row.className = 'printer-row-card';
+      row.innerHTML = `
+        <div class="printer-row-head">
+          <strong style="font-size:0.85rem">Printer #${idx}</strong>
+          <div style="display:flex;gap:0.4rem;align-items:center">
+            <span class="p-test-result" style="font-size:0.78rem;color:var(--muted)"></span>
+            <button type="button" class="btn btn-test-row" style="padding:0.25rem 0.6rem;font-size:0.76rem">Test Connection</button>
+            <button type="button" class="btn btn-danger btn-remove-row" style="padding:0.25rem 0.6rem;font-size:0.76rem">Remove</button>
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:0">
+          <div class="field">
+            <label>Name</label>
+            <input type="text" class="f-name" value="${escapeHtml(p.name || `QIDI Q2 #${idx}`)}" placeholder="QIDI Q2 #1" />
+          </div>
+          <div class="field">
+            <label>IP Address / Hostname</label>
+            <input type="text" class="f-ip" value="${escapeHtml(p.ip || '')}" placeholder="192.168.1.51" />
+          </div>
+          <div class="field">
+            <label>Moonraker Port</label>
+            <input type="number" class="f-mr-port" min="1" max="65535" value="${p.moonraker_port || 7125}" />
+          </div>
+          <div class="field">
+            <label>Fluidd / Web UI Port</label>
+            <input type="number" class="f-fl-port" min="1" max="65535" value="${p.fluidd_port || 10088}" />
+          </div>
+          <div class="field">
+            <label>SSH User</label>
+            <input type="text" class="f-ssh-user" value="${escapeHtml(p.ssh_user || 'mks')}" placeholder="mks" />
+          </div>
+          <div class="field">
+            <label>Custom Camera URL (optional)</label>
+            <input type="text" class="f-cam-url" value="${escapeHtml(p.camera_url || '')}" placeholder="Auto: http://<ip>:<port>/webcam/?action=stream" />
+          </div>
+        </div>
+      `;
+      row.dataset.printerId = p.id || '';
+      settingsPrintersList.appendChild(row);
+    }
+
+    settingsPrintersList.addEventListener('click', async (e) => {
+      const rem = e.target.closest('.btn-remove-row');
+      if (rem) {
+        rem.closest('.printer-row-card').remove();
+        return;
+      }
+      const testBtn = e.target.closest('.btn-test-row');
+      if (testBtn) {
+        const card = testBtn.closest('.printer-row-card');
+        const ip = card.querySelector('.f-ip').value.trim();
+        const port = Number(card.querySelector('.f-mr-port').value) || 7125;
+        const resEl = card.querySelector('.p-test-result');
+        if (!ip) {
+          resEl.style.color = 'var(--danger)';
+          resEl.textContent = 'Enter IP first';
+          return;
+        }
+        resEl.style.color = 'var(--muted)';
+        resEl.textContent = 'Testing…';
+        testBtn.disabled = true;
+        try {
+          const r = await apiPost('/api/settings/test-printer', { ip, moonraker_port: port });
+          const data = await r.json();
+          if (!r.ok) throw new Error(data.detail || `HTTP ${r.status}`);
+          resEl.style.color = 'var(--success)';
+          resEl.textContent = `OK (${data.state || 'ready'})`;
+        } catch (err) {
+          resEl.style.color = 'var(--danger)';
+          resEl.textContent = err.message;
+        } finally {
+          testBtn.disabled = false;
+        }
+      }
+    });
+
+    async function openSettingsModal() {
+      settingsError.hidden = true;
+      settingsPrintersList.innerHTML = '';
+      try {
+        const r = await fetch('/api/settings');
+        const data = await r.json();
+        document.getElementById('set-app-title').value = data.app_title || 'QIDI Fleet Control';
+        document.getElementById('set-host-label').value = data.host_label || 'Fleet Host';
+        document.getElementById('set-camera-mode').value = data.camera_mode || 'direct';
+        document.getElementById('set-go2rtc-port').value = data.go2rtc_public_port || 1984;
+        document.getElementById('set-spoolman-url').value = data.spoolman_url || '';
+        document.getElementById('set-spoolman-public-url').value = data.spoolman_public_url || '';
+        document.getElementById('set-tl-enabled').checked = !!data.timelapse_enabled;
+        document.getElementById('set-tl-delete').checked = !!data.timelapse_delete_source;
+        const printers = data.printers || [];
+        if (printers.length === 0) addPrinterRow();
+        else printers.forEach(p => addPrinterRow(p));
+      } catch (err) {
+        addPrinterRow();
+      }
+      settingsDialog.showModal();
+    }
+
+    document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+    document.getElementById('btn-add-printer-row').addEventListener('click', () => addPrinterRow());
+    document.getElementById('btn-settings-cancel').addEventListener('click', () => settingsDialog.close());
+
+    document.getElementById('btn-settings-save').addEventListener('click', async () => {
+      const saveBtn = document.getElementById('btn-settings-save');
+      settingsError.hidden = true;
+      const printers = [];
+      for (const card of settingsPrintersList.querySelectorAll('.printer-row-card')) {
+        const ip = card.querySelector('.f-ip').value.trim();
+        if (!ip) continue;
+        const name = card.querySelector('.f-name').value.trim() || 'QIDI Printer';
+        const existingId = card.dataset.printerId || name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+        printers.push({
+          id: existingId || undefined,
+          name,
+          ip,
+          moonraker_port: Number(card.querySelector('.f-mr-port').value) || 7125,
+          fluidd_port: Number(card.querySelector('.f-fl-port').value) || 10088,
+          ssh_user: card.querySelector('.f-ssh-user').value.trim() || 'mks',
+          camera_url: card.querySelector('.f-cam-url').value.trim() || undefined,
+        });
+      }
+
+      const payload = {
+        app_title: document.getElementById('set-app-title').value.trim() || 'QIDI Fleet Control',
+        host_label: document.getElementById('set-host-label').value.trim() || 'Fleet Host',
+        camera_mode: document.getElementById('set-camera-mode').value,
+        go2rtc_public_port: Number(document.getElementById('set-go2rtc-port').value) || 1984,
+        spoolman_url: document.getElementById('set-spoolman-url').value.trim(),
+        spoolman_public_url: document.getElementById('set-spoolman-public-url').value.trim(),
+        timelapse_enabled: document.getElementById('set-tl-enabled').checked,
+        timelapse_delete_source: document.getElementById('set-tl-delete').checked,
+        printers,
+      };
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving…';
+      try {
+        const res = await apiPost('/api/settings', payload);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        settingsDialog.close();
+        showToast(`Saved ${data.printers_count} printer(s) to config/.`);
+        await refreshStatus();
+        await refreshTelemetry();
+        await refreshTimelapses();
+      } catch (err) {
+        settingsError.textContent = `Save failed: ${err.message}`;
+        settingsError.hidden = false;
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save & Apply';
+      }
+    });
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        appConfig = { ...appConfig, ...(data.config || {}) };
+
+        if (appConfig.app_title) {
+          document.title = `${appConfig.app_title} — Klipper Panel`;
+          document.getElementById('app-title').textContent = appConfig.app_title;
+        }
+
+        const spoolLink = document.getElementById('link-spoolman');
+        spoolLink.hidden = !appConfig.spoolman_enabled;
+        if (appConfig.spoolman_enabled) {
+          spoolLink.href = getSpoolmanPublicUrl();
+        }
+
+        const go2rtcLink = document.getElementById('link-go2rtc');
+        go2rtcLink.hidden = appConfig.camera_mode !== 'go2rtc';
+        if (appConfig.camera_mode === 'go2rtc') {
+          go2rtcLink.href = `${getGo2rtcBaseUrl()}/`;
+        }
+
+        document.getElementById('timelapse-section').hidden = !appConfig.timelapse_enabled;
+
+        renderFleet(data.printers || []);
+        document.getElementById('last-updated').textContent = `Updated ${new Date().toLocaleTimeString()} • Auto-refresh every 5s`;
+      } catch (err) {
+        document.getElementById('last-updated').textContent = `Connection error: ${err.message}`;
+      }
+    }
+
+    async function refreshTimelapses() {
+      const listEl = document.getElementById('timelapse-list');
+      const countEl = document.getElementById('tl-count');
+      try {
+        const res = await fetch('/api/timelapses');
+        const data = await res.json();
+        if (!data.enabled) return;
+        const items = data.items || [];
+        if (countEl) countEl.textContent = String(items.length);
+        document.getElementById('tl-subtitle').textContent =
+          `Directory: ${data.dir || 'data/timelapses'} • Delete source on printer: ${data.delete_source ? 'ON' : 'OFF (copy only)'}`;
+        if (items.length === 0) {
+          listEl.innerHTML = `<div style="font-size:0.85rem;color:var(--muted)">No timelapses archived yet.</div>`;
+          return;
+        }
+        listEl.innerHTML = items.map(t => `
+          <div class="timelapse-row">
+            <span><strong>[${escapeHtml(t.printer)}]</strong> ${escapeHtml(t.name)} <span style="color:var(--muted)">(${t.size_mb} MB)</span></span>
+            <a class="btn" href="${escapeHtml(t.url)}" target="_blank" rel="noopener">Download / Play</a>
+          </div>
+        `).join('');
+      } catch {
+        listEl.innerHTML = `<div style="font-size:0.85rem;color:var(--muted)">Unable to read timelapse directory.</div>`;
+      }
+    }
+
+    const nettestDialog = document.getElementById('nettest-dialog');
+    const btnTestConn = document.getElementById('btn-test-conn');
+    const btnNettestRun = document.getElementById('btn-nettest-run');
+    let nettestRunning = false;
+
+    async function runConnectionTest() {
+      if (nettestRunning) return;
+      nettestRunning = true;
+      btnNettestRun.disabled = true;
+      const statusEl = document.getElementById('nettest-status');
+      const qualEl = document.getElementById('nettest-quality');
+      const pingEl = document.getElementById('nt-ping');
+      const jitterEl = document.getElementById('nt-jitter');
+      const downEl = document.getElementById('nt-down');
+      const upEl = document.getElementById('nt-up');
+
+      pingEl.textContent = '…';
+      jitterEl.textContent = '…';
+      downEl.textContent = '…';
+      upEl.textContent = '…';
+      qualEl.className = 'badge standby';
+      qualEl.textContent = 'Testing';
+
+      try {
+        statusEl.textContent = 'Step 1/3: Measuring latency & jitter…';
+        await fetch(`/api/nettest/ping?t=${Date.now()}`, { cache: 'no-store' });
+        const pings = [];
+        for (let i = 0; i < 5; i++) {
+          const t0 = performance.now();
+          const r = await fetch(`/api/nettest/ping?t=${Date.now()}_${i}`, { cache: 'no-store' });
+          if (!r.ok) throw new Error(`Ping HTTP ${r.status}`);
+          await r.text();
+          pings.push(performance.now() - t0);
+        }
+        const avgPing = pings.reduce((a, b) => a + b, 0) / pings.length;
+        const minPing = Math.min(...pings);
+        let jitterSum = 0;
+        for (let i = 1; i < pings.length; i++) jitterSum += Math.abs(pings[i] - pings[i - 1]);
+        const jitter = jitterSum / Math.max(1, pings.length - 1);
+        pingEl.textContent = `${avgPing.toFixed(0)} ms / ${minPing.toFixed(0)} ms`;
+        jitterEl.textContent = `${jitter.toFixed(1)} ms`;
+
+        statusEl.textContent = 'Step 2/3: Measuring download speed (2 MB)…';
+        const td0 = performance.now();
+        const rd = await fetch(`/api/nettest/download?mb=2&t=${Date.now()}`, { cache: 'no-store' });
+        if (!rd.ok) throw new Error(`Download HTTP ${rd.status}`);
+        const bufDown = await rd.arrayBuffer();
+        const tdSec = Math.max(0.001, (performance.now() - td0) / 1000);
+        const downMbps = (bufDown.byteLength * 8) / (tdSec * 1_000_000);
+        downEl.textContent = `${downMbps.toFixed(2)} Mbps`;
+
+        statusEl.textContent = 'Step 3/3: Measuring upload speed (1 MB)…';
+        const upBytes = new Uint8Array(1024 * 1024);
+        for (let off = 0; off < upBytes.length; off += 65536) {
+          crypto.getRandomValues(upBytes.subarray(off, off + 65536));
+        }
+        const tu0 = performance.now();
+        const ru = await fetch(`/api/nettest/upload?t=${Date.now()}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream', 'X-Fleet-Control': '1' },
+          body: upBytes,
+          cache: 'no-store',
+        });
+        if (!ru.ok) throw new Error(`Upload HTTP ${ru.status}`);
+        await ru.json();
+        const tuSec = Math.max(0.001, (performance.now() - tu0) / 1000);
+        const upMbps = (upBytes.byteLength * 8) / (tuSec * 1_000_000);
+        upEl.textContent = `${upMbps.toFixed(2)} Mbps`;
+
+        let label = 'Good', cls = 'standby';
+        if (avgPing <= 60 && downMbps >= 8 && jitter <= 15) { label = 'Excellent'; cls = 'printing'; }
+        else if (avgPing <= 110 && downMbps >= 3) { label = 'Good'; cls = 'standby'; }
+        else if (avgPing <= 180 && downMbps >= 1) { label = 'Fair'; cls = 'paused'; }
+        else { label = 'Weak'; cls = 'error'; }
+        qualEl.className = `badge ${cls}`;
+        qualEl.textContent = label;
+        statusEl.textContent = `Completed via ${window.location.protocol.replace(':', '').toUpperCase()} (${host}) at ${new Date().toLocaleTimeString()}.`;
+      } catch (err) {
+        qualEl.className = 'badge error';
+        qualEl.textContent = 'Error';
+        statusEl.textContent = `Test failed: ${err.message}`;
+      } finally {
+        nettestRunning = false;
+        btnNettestRun.disabled = false;
+      }
+    }
+
+    btnTestConn.addEventListener('click', () => {
+      nettestDialog.showModal();
+      runConnectionTest();
+    });
+    btnNettestRun.addEventListener('click', runConnectionTest);
+
+    document.getElementById('btn-toggle-cams').addEventListener('click', (e) => {
+      camerasVisible = !camerasVisible;
+      e.target.textContent = camerasVisible ? 'Hide Live Cameras' : 'Show Live Cameras';
+      refreshStatus();
+    });
+
+    document.getElementById('btn-sync-tl').addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      e.target.textContent = 'Syncing...';
+      try {
+        await apiPost('/api/timelapses/sync');
+        await refreshTimelapses();
+      } finally {
+        e.target.disabled = false;
+        e.target.textContent = 'Sync Now';
+      }
+    });
+
+    function drawLineChart(canvas, history, seriesList, yMin, yMax, unit) {
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(240, Math.floor(rect.width || 320));
+      const h = Math.max(120, Math.floor(rect.height || 140));
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const padL = 34, padR = 10, padT = 10, padB = 18;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px system-ui, sans-serif';
+      ctx.lineWidth = 1;
+      const steps = 4;
+      for (let i = 0; i <= steps; i++) {
+        const y = padT + (plotH * i) / steps;
+        const val = Math.round(yMax - ((yMax - yMin) * i) / steps);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(`${val}${unit}`, 3, y + 3);
+      }
+
+      if (!history || history.length < 2) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('Collecting samples (10s interval)…', padL + 8, padT + plotH / 2);
+        return;
+      }
+
+      const n = history.length;
+      seriesList.forEach(series => {
+        ctx.strokeStyle = series.color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < n; i++) {
+          const raw = history[i][series.key];
+          if (raw == null || !isFinite(raw)) continue;
+          const x = padL + (plotW * i) / Math.max(1, n - 1);
+          const clamped = Math.max(yMin, Math.min(yMax, Number(raw)));
+          const y = padT + plotH * (1 - (clamped - yMin) / Math.max(1, yMax - yMin));
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      });
+
+      const firstTs = history[0].ts;
+      const lastTs = history[n - 1].ts;
+      if (firstTs && lastTs) {
+        const fmt = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(fmt(firstTs), padL, h - 4);
+        const endLbl = fmt(lastTs);
+        ctx.fillText(endLbl, w - padR - ctx.measureText(endLbl).width, h - 4);
+      }
+    }
+
+    function formatUptime(sec) {
+      if (!sec) return '—';
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return d > 0 ? `${d}d ${h}h` : `${h}h ${m}m`;
+    }
+
+    let lastTelemetry = null;
+    const printerProcessesState = {};
+
+    async function loadPrinterProcesses(printerId) {
+      printerProcessesState[printerId] = { loading: true, error: null, items: null };
+      if (lastTelemetry) renderTelemetry(lastTelemetry);
+      try {
+        const res = await fetch(`/api/printer/${encodeURIComponent(printerId)}/processes`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        printerProcessesState[printerId] = { loading: false, error: null, items: data.processes || [] };
+      } catch (err) {
+        printerProcessesState[printerId] = { loading: false, error: err.message, items: null };
+      }
+      if (lastTelemetry) renderTelemetry(lastTelemetry);
+    }
+
+    function hidePrinterProcesses(printerId) {
+      delete printerProcessesState[printerId];
+      if (lastTelemetry) renderTelemetry(lastTelemetry);
+    }
+
+    document.getElementById('telemetry-grid').addEventListener('click', (e) => {
+      const loadBtn = e.target.closest('[data-proc-load]');
+      if (loadBtn) { loadPrinterProcesses(loadBtn.dataset.procLoad); return; }
+      const hideBtn = e.target.closest('[data-proc-hide]');
+      if (hideBtn) { hidePrinterProcesses(hideBtn.dataset.procHide); }
+    });
+
+    function renderTelemetry(data) {
+      lastTelemetry = data;
+      const hostData = data.host || {};
+      const hostLabel = hostData.label || appConfig.host_label || 'Fleet Host';
+      const hc = hostData.current || {};
+      const badge = document.getElementById('sys-summary-badge');
+      if (badge && hc.cpu_pct != null) {
+        badge.textContent = `${hostLabel}: CPU ${hc.cpu_pct}% · RAM ${hc.ram_pct}%`;
+      }
+
+      const sysDetails = document.getElementById('system-details');
+      if (sysDetails && sysDetails.open) {
+        const grid = document.getElementById('telemetry-grid');
+        const disksHtml = (hostData.disks || []).map(d => `
+          <div class="disk-row">
+            <div class="disk-row-top">
+              <span>${escapeHtml(d.label)}</span>
+              <span style="color:var(--muted)">${d.used_gb} / ${d.total_gb} GB (${d.pct}%)</span>
+            </div>
+            <progress value="${d.pct}" max="100"></progress>
+          </div>
+        `).join('');
+        const procsHtml = (hostData.top_processes || []).map(pr => `
+          <div class="proc-row"><span>${escapeHtml(pr.name)} (${pr.pid})</span><span>${pr.ram_mb} MB</span></div>
+        `).join('');
+
+        const printerCardsHtml = Object.entries(data.printers || {}).map(([pid, p]) => {
+          const c = p.current || {};
+          const coresStr = (c.cores && c.cores.length)
+            ? c.cores.map((v, i) => `C${i}:${Math.round(v)}%`).join(' ')
+            : '—';
+          const mrStr = c.moonraker_ram_mb != null
+            ? `${c.moonraker_ram_mb} MB (${c.moonraker_cpu_pct ?? 0}%)`
+            : '—';
+          const pState = printerProcessesState[pid];
+          let pProcsHtml = '';
+          if (pState) {
+            if (pState.loading) {
+              pProcsHtml = `<div class="proc-list">Fetching processes via SSH…</div>`;
+            } else if (pState.error) {
+              pProcsHtml = `<div class="proc-list" style="color:var(--danger)">${escapeHtml(pState.error)}</div>`;
+            } else if (pState.items && pState.items.length) {
+              pProcsHtml = `<div class="proc-list"><strong style="color:var(--text);font-family:inherit">Top RAM processes (on-demand)</strong>` +
+                pState.items.map(pr => `<div class="proc-row"><span>${escapeHtml(pr.name)} (${pr.pid})</span><span>${pr.cpu_pct}% · ${pr.ram_mb} MB</span></div>`).join('') +
+                `</div>`;
+            }
+          }
+          return `
+            <div class="telemetry-card">
+              <div class="telemetry-head">
+                <strong>${escapeHtml(p.name || pid)}</strong>
+                <span class="badge ${p.online ? 'standby' : 'offline'}">${p.online ? 'ONLINE' : 'OFFLINE'}</span>
+              </div>
+              <div class="telemetry-stats">
+                <div class="stat-pill"><span class="k">CPU</span><span class="v">${c.cpu_pct ?? '—'}%</span></div>
+                <div class="stat-pill"><span class="k">RAM</span><span class="v">${c.ram_used_mb ?? '—'} / ${c.ram_total_mb ?? '—'} MB (${c.ram_pct ?? '—'}%)</span></div>
+                <div class="stat-pill"><span class="k">Net RX / TX</span><span class="v">${c.rx_kbps ?? 0} / ${c.tx_kbps ?? 0} KB/s</span></div>
+                <div class="stat-pill"><span class="k">SoC / Uptime</span><span class="v">${c.temp_c != null ? c.temp_c + '°C' : '—'} · ${formatUptime(c.uptime_sec)}</span></div>
+                <div class="stat-pill"><span class="k">Moonraker</span><span class="v">${mrStr}</span></div>
+                <div class="stat-pill"><span class="k">Cores</span><span class="v" style="font-size:0.72rem">${coresStr}</span></div>
+              </div>
+              <canvas class="chart-canvas" id="chart-sys-${escapeHtml(pid)}"></canvas>
+              <div class="chart-legend" style="justify-content:space-between;align-items:center">
+                <span style="display:flex;gap:0.75rem">
+                  <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>CPU %</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>RAM %</span>
+                </span>
+                <span style="display:flex;gap:0.4rem">
+                  <button type="button" class="btn" style="padding:0.25rem 0.6rem;font-size:0.75rem" ${p.online ? '' : 'disabled'} data-proc-load="${escapeHtml(pid)}">${pState && pState.items ? 'Refresh Processes' : 'Show Processes'}</button>
+                  ${pState ? `<button type="button" class="btn" style="padding:0.25rem 0.5rem;font-size:0.75rem" data-proc-hide="${escapeHtml(pid)}">Hide</button>` : ''}
+                </span>
+              </div>
+              ${pProcsHtml}
+            </div>
+          `;
+        }).join('');
+
+        grid.innerHTML = `
+          <div class="telemetry-card">
+            <div class="telemetry-head">
+              <strong>${escapeHtml(hostLabel)} (Host)</strong>
+              <span class="badge standby">Uptime ${formatUptime(hc.uptime_sec)}</span>
+            </div>
+            <div class="telemetry-stats">
+              <div class="stat-pill"><span class="k">CPU${hc.load_1m != null ? ' / Load' : ''}</span><span class="v">${hc.cpu_pct ?? '—'}%${hc.load_1m != null ? ` (${hc.load_1m})` : ''}</span></div>
+              <div class="stat-pill"><span class="k">RAM</span><span class="v">${hc.ram_used_mb ?? '—'} / ${hc.ram_total_mb ?? '—'} MB (${hc.ram_pct ?? '—'}%)</span></div>
+              <div class="stat-pill"><span class="k">Net RX / TX</span><span class="v">${hc.rx_kbps ?? 0} / ${hc.tx_kbps ?? 0} KB/s</span></div>
+              <div class="stat-pill"><span class="k">CPU Temp</span><span class="v">${hc.temp_c != null ? hc.temp_c + '°C' : '—'}</span></div>
+            </div>
+            <canvas class="chart-canvas" id="chart-sys-host"></canvas>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>CPU %</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>RAM %</span>
+            </div>
+            ${disksHtml}
+            ${procsHtml ? `<div class="proc-list"><strong style="color:var(--text);font-family:inherit">Top RAM processes</strong>${procsHtml}</div>` : ''}
+          </div>
+          ${printerCardsHtml}
+        `;
+
+        drawLineChart(document.getElementById('chart-sys-host'), hostData.history || [], [
+          { key: 'cpu_pct', color: '#38bdf8' },
+          { key: 'ram_pct', color: '#f59e0b' },
+        ], 0, 100, '%');
+
+        Object.entries(data.printers || {}).forEach(([pid, p]) => {
+          drawLineChart(document.getElementById(`chart-sys-${pid}`), p.history || [], [
+            { key: 'cpu_pct', color: '#38bdf8' },
+            { key: 'ram_pct', color: '#f59e0b' },
+          ], 0, 100, '%');
+        });
+      }
+
+      const tempDetails = document.getElementById('temp-charts-details');
+      if (tempDetails && tempDetails.open) {
+        const tGrid = document.getElementById('temp-charts-grid');
+        const entries = Object.entries(data.temperatures || {});
+        tGrid.innerHTML = entries.map(([pid, t]) => {
+          const hist = t.history || [];
+          const last = hist.length ? hist[hist.length - 1] : {};
+          return `
+            <div class="telemetry-card">
+              <div class="telemetry-head">
+                <strong>${escapeHtml(t.name || pid)}</strong>
+                <span style="font-size:0.78rem;color:var(--muted)">${hist.length} samples</span>
+              </div>
+              <canvas class="temp-chart-canvas" id="chart-temp-${escapeHtml(pid)}"></canvas>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>Nozzle: ${last.extruder ?? '—'}°C</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>Bed: ${last.bed ?? '—'}°C</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>Chamber: ${last.chamber ?? '—'}°C</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#22c55e"></span>QIDI Box: ${last.box ?? '—'}°C</span>
+              </div>
+            </div>
+          `;
+        }).join('') || `<div style="font-size:0.85rem;color:var(--muted)">No printers configured.</div>`;
+
+        entries.forEach(([pid, t]) => {
+          const hist = t.history || [];
+          let maxVal = 80;
+          hist.forEach(s => {
+            ['extruder', 'bed', 'chamber', 'box'].forEach(k => {
+              if (s[k] != null && s[k] > maxVal) maxVal = s[k];
+            });
+          });
+          const yMax = Math.ceil((maxVal + 15) / 20) * 20;
+          drawLineChart(document.getElementById(`chart-temp-${pid}`), hist, [
+            { key: 'extruder', color: '#ef4444' },
+            { key: 'bed', color: '#38bdf8' },
+            { key: 'chamber', color: '#f59e0b' },
+            { key: 'box', color: '#22c55e' },
+          ], 0, yMax, '°');
+        });
+      }
+    }
+
+    async function refreshTelemetry() {
+      try {
+        const res = await fetch('/api/telemetry');
+        if (!res.ok) return;
+        const data = await res.json();
+        renderTelemetry(data);
+      } catch {
+        // ignore transient errors
+      }
+    }
+
+    document.getElementById('system-details').addEventListener('toggle', () => {
+      if (lastTelemetry) renderTelemetry(lastTelemetry);
+    });
+    document.getElementById('temp-charts-details').addEventListener('toggle', () => {
+      if (lastTelemetry) renderTelemetry(lastTelemetry);
+    });
+    window.addEventListener('klipper-theme-change', () => {
+      if (lastTelemetry) renderTelemetry(lastTelemetry);
+    });
+
+    refreshStatus();
+    refreshTelemetry();
+    refreshTimelapses();
+    setInterval(refreshStatus, 5000);
+    setInterval(refreshTelemetry, 10000);
+  </script>
+</body>
+</html>

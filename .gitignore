@@ -1,0 +1,21 @@
+# Generated local configuration (contains your local IPs / paths)
+.env
+printers.json
+go2rtc.yaml
+config/
+
+# Runtime data & backups
+data/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

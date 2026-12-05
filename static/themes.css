@@ -1,0 +1,238 @@
+/* QIDI Fleet Control — 8 Switchable UI Design Themes */
+
+.theme-select {
+  appearance: none;
+  padding-right: 1.8rem !important;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* 1. Midnight Slate (Default) */
+:root[data-theme="midnight"] {
+  color-scheme: dark;
+  --bg: #0f172a;
+  --card: #1e293b;
+  --card-elevated: #273549;
+  --border: #334155;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --radius-card: 1rem;
+  --radius-ctl: 0.5rem;
+}
+
+/* 2. Workshop Carbon (Carbon Dark + High-Vis Yellow + subtle blueprint grid) */
+:root[data-theme="workshop"] {
+  color-scheme: dark;
+  --bg: #0c0e11;
+  --card: #14181f;
+  --card-elevated: #1c222b;
+  --border: #2a323f;
+  --text: #f3f5f8;
+  --muted: #9aa4b2;
+  --accent: #f5e400;
+  --success: #7d8f5e;
+  --warning: #f59e0b;
+  --danger: #e04f48;
+}
+:root[data-theme="workshop"] body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(rgba(245, 228, 0, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(245, 228, 0, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+:root[data-theme="workshop"] .card {
+  border-radius: 0.7rem;
+  border-top: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+:root[data-theme="workshop"] .btn,
+:root[data-theme="workshop"] a.btn {
+  border-radius: 0.4rem;
+}
+:root[data-theme="workshop"] .btn-primary {
+  color: #111317;
+}
+
+/* 3. Industrial CNC (Matte Black + Amber + Sharp Operator Panel Geometry) */
+:root[data-theme="industrial"] {
+  color-scheme: dark;
+  --bg: #0a0a09;
+  --card: #151412;
+  --card-elevated: #1e1c19;
+  --border: #3a342c;
+  --text: #f5efe6;
+  --muted: #a69b8d;
+  --accent: #ff9f1c;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+}
+:root[data-theme="industrial"] .card {
+  border-radius: 0.25rem;
+  border-width: 1px;
+  box-shadow: inset 0 1px 0 rgba(255, 159, 28, 0.14);
+}
+:root[data-theme="industrial"] .btn,
+:root[data-theme="industrial"] a.btn,
+:root[data-theme="industrial"] .temp-tile,
+:root[data-theme="industrial"] .stat-pill,
+:root[data-theme="industrial"] .slot-card,
+:root[data-theme="industrial"] .qidi-box,
+:root[data-theme="industrial"] .fan-tile,
+:root[data-theme="industrial"] .spool-bar {
+  border-radius: 0.2rem;
+}
+:root[data-theme="industrial"] h1,
+:root[data-theme="industrial"] h2,
+:root[data-theme="industrial"] .temp-val,
+:root[data-theme="industrial"] .stat-pill .v,
+:root[data-theme="industrial"] .badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+
+/* 4. Neon Cyberdeck (Deep Void Violet + Cyan/Magenta Glow) */
+:root[data-theme="cyber"] {
+  color-scheme: dark;
+  --bg: #080614;
+  --card: #120f26;
+  --card-elevated: #1b1638;
+  --border: #332966;
+  --text: #f4f2ff;
+  --muted: #9e93c9;
+  --accent: #00f5d4;
+  --success: #00f5a0;
+  --warning: #ffd166;
+  --danger: #ff2a85;
+}
+:root[data-theme="cyber"] body {
+  background: radial-gradient(circle at 15% 0%, rgba(255, 42, 133, 0.12), transparent 40%),
+              radial-gradient(circle at 85% 15%, rgba(0, 245, 212, 0.12), transparent 40%),
+              var(--bg);
+}
+:root[data-theme="cyber"] .card {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  box-shadow: 0 0 24px rgba(0, 245, 212, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+:root[data-theme="cyber"] .btn:hover {
+  box-shadow: 0 0 12px rgba(0, 245, 212, 0.35);
+}
+:root[data-theme="cyber"] .badge.printing {
+  box-shadow: 0 0 10px rgba(0, 245, 160, 0.35);
+}
+
+/* 5. Nordic Frost (Calm Scandinavian Low-Glare Dark Slate) */
+:root[data-theme="nordic"] {
+  color-scheme: dark;
+  --bg: #222731;
+  --card: #2c3340;
+  --card-elevated: #363f4f;
+  --border: #465166;
+  --text: #eceff4;
+  --muted: #aeb8c9;
+  --accent: #88c0d0;
+  --success: #a3be8c;
+  --warning: #ebcb8b;
+  --danger: #bf616a;
+}
+:root[data-theme="nordic"] .card {
+  border-radius: 1.25rem;
+  box-shadow: 0 8px 24px rgba(15, 20, 30, 0.25);
+}
+:root[data-theme="nordic"] .btn,
+:root[data-theme="nordic"] a.btn {
+  border-radius: 0.7rem;
+}
+
+/* 6. Tactical Olive (Workshop Military Green + Acid Lime) */
+:root[data-theme="olive"] {
+  color-scheme: dark;
+  --bg: #0e130f;
+  --card: #161e17;
+  --card-elevated: #1f2a20;
+  --border: #314233;
+  --text: #edf4ee;
+  --muted: #93a896;
+  --accent: #a3e635;
+  --success: #4ade80;
+  --warning: #facc15;
+  --danger: #f87171;
+}
+:root[data-theme="olive"] .card {
+  border-radius: 0.75rem;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+/* 7. Clean Daylight (Crisp High-Contrast Light Mode) */
+:root[data-theme="daylight"] {
+  color-scheme: light;
+  --bg: #edf1f6;
+  --card: #ffffff;
+  --card-elevated: #f5f8fc;
+  --border: #d0dae6;
+  --text: #0f172a;
+  --muted: #526075;
+  --accent: #2563eb;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+}
+:root[data-theme="daylight"] .card {
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+:root[data-theme="daylight"] .btn-primary {
+  color: #ffffff;
+}
+:root[data-theme="daylight"] .camera-box {
+  background: #0f172a;
+}
+
+/* 8. CRT Terminal (Retro Phosphor Green + Monospace + Subtle Scanlines) */
+:root[data-theme="crt"] {
+  color-scheme: dark;
+  --bg: #040a05;
+  --card: #08140a;
+  --card-elevated: #0c1d0f;
+  --border: #1d4d25;
+  --text: #7dff9b;
+  --muted: #42a659;
+  --accent: #33ff66;
+  --success: #33ff66;
+  --warning: #d9ff33;
+  --danger: #ff4d4d;
+}
+:root[data-theme="crt"] body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(51, 255, 102, 0.03) 0px,
+    rgba(51, 255, 102, 0.03) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+:root[data-theme="crt"] .card,
+:root[data-theme="crt"] .btn,
+:root[data-theme="crt"] a.btn,
+:root[data-theme="crt"] .temp-tile,
+:root[data-theme="crt"] .stat-pill,
+:root[data-theme="crt"] .slot-card,
+:root[data-theme="crt"] .qidi-box,
+:root[data-theme="crt"] .fan-tile,
+:root[data-theme="crt"] .spool-bar {
+  border-radius: 0.15rem;
+}
+:root[data-theme="crt"] .card {
+  box-shadow: 0 0 18px rgba(51, 255, 102, 0.08);
+}
+:root[data-theme="crt"] .btn-primary {
+  color: #040a05;
+}

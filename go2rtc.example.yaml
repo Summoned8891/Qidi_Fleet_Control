@@ -1,0 +1,11 @@
+# Copy this file to go2rtc.yaml (or run `python setup.py` to generate it automatically)
+# Replace the IP addresses below with your printers' static LAN IPs.
+
+api:
+  listen: ":1984"
+
+streams:
+  qidi_1:
+    - http://192.168.1.51:10088/webcam/?action=stream
+  qidi_2:
+    - http://192.168.1.52:10088/webcam/?action=stream
