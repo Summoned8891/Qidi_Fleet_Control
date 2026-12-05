@@ -2,7 +2,7 @@
 
 A lightweight, self-hosted **Klipper / Moonraker fleet dashboard** built for **QIDI Q2** (and other Klipper/Moonraker 3D printers), with native support for **QIDI Box**, **Spoolman**, **go2rtc** camera offloading, **3D Bed Mesh**, **Shake&Tune** auto-detection, **live system & temperature charts**, and **timelapse archiving**.
 
-Configure everything **directly in your browser** (no Python setup scripts required). Run it via **Docker Compose** (recommended, prebuilt multi-arch images on GHCR) or locally on **Windows / macOS / Linux** without Docker.
+Configure everything **directly in your browser** (Easy Setup) or configure every file manually for full homelab control (Advanced Setup). Runs via **Docker Compose** (prebuilt multi-arch images on GHCR) or locally on **Windows / macOS / Linux** without Docker.
 
 ![QIDI Fleet Control Dashboard](docs/screenshots/dashboard-fleet.png)
 
@@ -21,13 +21,19 @@ Configure everything **directly in your browser** (no Python setup scripts requi
 - [Important Disclaimers & Safety Warnings](#important-disclaimers--safety-warnings)
 - [Transparency: What This App Touches](#transparency-what-this-app-touches)
 - [Features](#features)
-- [Prerequisites & Preparation](#prerequisites--preparation)
-- [Quick Start — Option A: Docker Compose (Recommended)](#quick-start--option-a-docker-compose-recommended)
-- [Quick Start — Option B: Localhost on Your PC (No Docker)](#quick-start--option-b-localhost-on-your-pc-no-docker)
-- [Spoolman Integration (Bundled vs. Existing vs. Disabled)](#spoolman-integration-bundled-vs-existing-vs-disabled)
+- [Prerequisites (Before You Start)](#prerequisites-before-you-start)
+- [Part 1: Easy Setup (Recommended — Configure in Browser)](#part-1-easy-setup-recommended--configure-in-browser)
+  - [Easy Option A: Docker Compose (Server / Pi / NAS / PC)](#easy-option-a-docker-compose-server--pi--nas--pc)
+  - [Easy Option B: Localhost on Your PC (No Docker)](#easy-option-b-localhost-on-your-pc-no-docker)
+- [Part 2: Advanced / Manual Setup (Full Control)](#part-2-advanced--manual-setup-full-control)
+  - [Step 1: Directory Layout](#step-1-directory-layout)
+  - [Step 2: Configure `config/printers.json`](#step-2-configure-configprintersjson)
+  - [Step 3: Configure `.env`](#step-3-configure-env)
+  - [Step 4: Configure `go2rtc` & HTTPS Reverse Proxy (Optional)](#step-4-configure-go2rtc--https-reverse-proxy-optional)
+  - [Step 5: Configure Spoolman & `moonraker.conf` (Optional)](#step-5-configure-spoolman--moonrakerconf-optional)
+  - [Step 6: Start with Docker (Linux Host Metrics / Build) or Pure Python](#step-6-start-with-docker-linux-host-metrics--build-or-pure-python)
 - [Optional: Installing Klippain Shake&Tune](#optional-installing-klippain-shaketune)
 - [Optional: On-Demand Printer Process Inspection (SSH)](#optional-on-demand-printer-process-inspection-ssh)
-- [Configuration Reference](#configuration-reference)
 - [Troubleshooting & FAQ](#troubleshooting--faq)
 - [License](#license)
 
@@ -61,25 +67,20 @@ Configure everything **directly in your browser** (no Python setup scripts requi
 
 ## Features
 
-- **In-Browser Fleet Setup & Settings UI:** Add or edit printers by IP, test Moonraker connectivity with one click, toggle camera mode, Spoolman, and timelapse archiving — applied live without restarting.
-- **Multi-Printer Fleet Overview:** Monitor 1 to 20+ Klipper/Moonraker printers on a single responsive dashboard (desktop & mobile friendly).
+- **In-Browser Fleet Setup & Inline Rename:** Add/edit printers by IP, test Moonraker connectivity with one click, rename printers inline (`✎`), and toggle camera mode, Spoolman, or timelapses — applied live without restarting.
+- **Multi-Printer Fleet Overview:** Monitor 1 to 20+ Klipper/Moonraker printers on a single responsive dashboard with locked card proportions (zero layout shift during 5s refreshes).
 - **Live Print Control:** Progress bar, elapsed time, ETA, nozzle/bed/chamber/QIDI Box temperatures, Pause, Resume, Cancel Print (with confirmation), and Emergency Stop (with confirmation).
 - **QIDI Box Visual Rack & Filament Sync:**
   - Displays humidity, box temperature, drying status, and all 4 spool slots with color swatches.
   - Built-in QIDI Box heater presets (`OFF`, `45°C`, `55°C`, `65°C`).
   - Click any slot to link a **Spoolman** spool — automatically writes validated slot color and OrcaSlicer filament ID, and syncs Moonraker's active `spool_id` when the loaded slot changes.
 - **Light & Fan Controls:** Toggle chamber light (`caselight`) and adjust Part, Aux, and Chamber fans via sliders or quick toggles.
-- **Dual Camera Modes:**
-  - **Direct mode (default):** Streams MJPEG directly from each printer's webcam endpoint — zero extra services required.
-  - **go2rtc mode (optional Docker profile):** Offloads MJPEG streams from your printers and re-streams via WebRTC/MSE/MJPEG to save printer CPU & RAM.
-  - Cameras start **paused by default** to save bandwidth and printer CPU; toggle with one click.
+- **Dual Camera Modes:** `direct` (MJPEG straight from printer) or `go2rtc` (WebRTC/MSE offload). Cameras start paused by default to save bandwidth and printer CPU.
 - **Calibration & Motion Page (`/printer/{id}`):**
-  - Toolhead coordinates, Homing (`G28`, X/Y, Z), Motors Off (`M84`), and safe X/Y/Z jogging (`SAVE_GCODE_STATE` / `RESTORE_GCODE_STATE`, blocked while printing or unhomed).
+  - Toolhead position, Homing (`G28`, X/Y, Z), Motors Off (`M84`), safe X/Y/Z jogging (`SAVE_GCODE_STATE` / `RESTORE_GCODE_STATE`, blocked while printing or unhomed).
   - **Interactive 3D Bed Mesh Viewer:** Drag-to-rotate 3D surface rendered on Canvas, profile switcher, `BED_MESH_CALIBRATE`, `BED_MESH_CLEAR`, and `SAVE_CONFIG`.
-  - **Shake&Tune Auto-Detection:** Queries Moonraker's registered G-code commands. If Shake&Tune is installed, unlocks Input Shaper, CoreXY Belts (`FREQ_END <= 150 Hz`), and Vibrations runners plus a chart gallery with lightbox. If not installed, controls are **gracefully greyed out** with setup guidance.
-- **System & Resource Monitoring (Collapsible):**
-  - Cross-platform host telemetry (CPU, RAM, disk usage, network RX/TX, top processes — works on Linux, Windows, and macOS).
-  - Per-printer telemetry via Moonraker `/machine/proc_stats` (CPU, per-core load, RAM, Moonraker usage, SoC temp, uptime, network) + optional on-demand SSH process list.
+  - **Shake&Tune Auto-Detection:** Automatically detects if Klippain Shake&Tune is installed via Moonraker. If not installed, controls are **gracefully greyed out** with setup guidance.
+- **System & Resource Monitoring (Collapsible):** Cross-platform host telemetry (`psutil` / Linux `/proc`) + per-printer Moonraker `/machine/proc_stats` + optional on-demand SSH process inspector.
 - **Live 1-Hour Temperature History Charts (Collapsible):** Nozzle, Bed, Chamber, and QIDI Box curves per printer.
 - **Automatic Timelapse Archiving (Collapsible, Optional):** Periodically copies `.mp4`/`.mkv`/`.webm` timelapses from each printer to local storage.
 - **Connection Speed & Latency Test:** Built-in ping/jitter/download/upload test between your browser and the Fleet Control host.
@@ -87,94 +88,222 @@ Configure everything **directly in your browser** (no Python setup scripts requi
 
 ---
 
-## Prerequisites & Preparation
+## Prerequisites (Before You Start)
 
 1. **Assign Static IP Addresses to Your Printers:**
-   Create a **DHCP reservation** (static IP) on your router for each printer (e.g. `192.168.1.51`, `192.168.1.52`) so their addresses do not change after a reboot.
+   Create a **DHCP reservation** (static IP) on your router for each printer (e.g. `192.168.1.51`, `192.168.1.52`) so their IP addresses never change after a reboot.
 2. **Verify Moonraker & Fluidd Reachability:**
-   Confirm you can reach each printer from the machine running the dashboard:
-   - QIDI Q2 defaults: Fluidd on `http://<PRINTER_IP>:10088`, Moonraker API on `http://<PRINTER_IP>:7125`.
-   - Standard Klipper/Mainsail/Fluidd: Web UI on port `80`, Moonraker on port `7125`.
+   From the machine where you plan to run the panel, confirm you can open each printer in a browser:
+   - **QIDI Q2 defaults:** Fluidd on `http://<PRINTER_IP>:10088`, Moonraker API on `http://<PRINTER_IP>:7125`.
+   - **Standard Klipper / Mainsail / Fluidd:** Web UI on port `80`, Moonraker on port `7125`.
 
 ---
 
-## Quick Start — Option A: Docker Compose (Recommended)
+## Part 1: Easy Setup (Recommended — Configure in Browser)
 
-Works on any Linux server, Raspberry Pi (ARM64), NAS, or PC with [Docker](https://docs.docker.com/get-docker/). No Python or `git` required.
+Choose this path if you want to be up and running in **under 2 minutes** without manually editing JSON or YAML files. Everything is configured through the built-in **Settings** screen in your browser.
 
-1. Download [`docker-compose.yml`](docker-compose.yml) into an empty folder (or clone this repo):
+### Easy Option A: Docker Compose (Server / Pi / NAS / PC)
+
+Requires [Docker](https://docs.docker.com/get-docker/). No Python or `git` needed.
+
+1. Download [`docker-compose.yml`](docker-compose.yml) into an empty folder:
    ```bash
    mkdir qidi-fleet-control && cd qidi-fleet-control
    curl -fsSLO https://raw.githubusercontent.com/Summoned8891/Qidi_Fleet_Control/main/docker-compose.yml
    ```
-2. Start the dashboard:
+2. Start the container(s) you want:
    ```bash
-   # Core dashboard only (direct cameras, no Spoolman)
+   # Simplest: dashboard only (direct cameras, no Spoolman)
    docker compose up -d
 
-   # OR include bundled go2rtc + Spoolman:
+   # With bundled go2rtc (camera offload) + bundled Spoolman (filament inventory):
    docker compose --profile go2rtc --profile spoolman up -d
    ```
-3. Open **`http://localhost:8080`** (or `http://<SERVER_IP>:8080`), click **Configure Fleet Now** (or **Settings**), enter your printer IP(s), click **Test Connection**, and hit **Save & Apply**.
+3. Open **`http://localhost:8080`** (or `http://<SERVER_IP>:8080`), click **Configure Fleet Now**, and fill in:
+   - Each printer's **Name** and **IP address** → click **Test Connection** to verify Moonraker responds (`OK`).
+   - **Camera Mode:** `Direct MJPEG` (simplest) or `go2rtc WebRTC/MSE` (if you started with `--profile go2rtc` — `go2rtc.yaml` is generated automatically!).
+   - **Spoolman Internal URL:**
+     - If you started bundled Spoolman: enter `http://spoolman:8000`
+     - If you already have Spoolman on your LAN: enter `http://<SPOOLMAN_IP>:7912`
+     - If you don't use Spoolman: leave empty
+4. Click **Save & Apply** — your dashboard loads immediately.
+5. *(Only if using Spoolman)* Paste the 3-line `[spoolman]` block from [Step 5](#step-5-configure-spoolman--moonrakerconf-optional) into `moonraker.conf` on each printer.
 
-> [!TIP]
-> **Building locally instead of pulling from GHCR:** clone the repo and run `docker compose up -d --build`.
->
-> **Linux physical host metrics (CPU, RAM, thermals, disk):** add the optional override file:
-> ```bash
-> docker compose -f docker-compose.yml -f docker-compose.linux-host.yml up -d
-> ```
+### Easy Option B: Localhost on Your PC (No Docker)
+
+Requires **Python 3.10+** (Windows, macOS, or Linux).
+
+1. Clone or download this repository:
+   ```bash
+   git clone https://github.com/Summoned8891/Qidi_Fleet_Control.git
+   cd Qidi_Fleet_Control
+   ```
+2. Launch the panel (automatically creates a local `.venv`, installs dependencies, and binds safely to `127.0.0.1:8080` so no firewall prompt appears):
+   - **Windows:** double-click `start.bat` (or run `.\start.bat` in PowerShell)
+   - **Linux / macOS:**
+     ```bash
+     chmod +x start.sh
+     ./start.sh
+     ```
+3. Open **`http://127.0.0.1:8080`** in your browser, click **Configure Fleet Now**, add your printer IP(s), test connection, and click **Save & Apply**.
 
 ---
 
-## Quick Start — Option B: Localhost on Your PC (No Docker)
+## Part 2: Advanced / Manual Setup (Full Control)
 
-Don't have a homelab server or Docker? You can run QIDI Fleet Control directly from source on **Windows, macOS, or Linux** with **Python 3.10+**.
+Choose this path if you prefer managing every configuration file manually, running behind a reverse proxy (Caddy/Nginx), building the Docker image yourself, or running as a Linux `systemd` service.
 
-### Standard Manual Launch (Recommended for Transparency)
+### Step 1: Directory Layout
+
+```text
+Qidi_Fleet_Control/
+├── config/
+│   ├── printers.json          # Printer fleet definitions
+│   ├── settings.json          # Optional UI overrides (created by Web UI if used)
+│   └── go2rtc/
+│       └── go2rtc.yaml        # Camera stream definitions (if using go2rtc)
+├── data/
+│   └── timelapses/            # Archived .mp4/.mkv/.webm timelapses per printer
+├── .env                       # Environment variables & Docker Compose profiles
+└── docker-compose.yml
+```
+
+Create the folders and copy the example templates:
 
 ```bash
 git clone https://github.com/Summoned8891/Qidi_Fleet_Control.git
 cd Qidi_Fleet_Control
+mkdir -p config/go2rtc data/timelapses
+cp .env.example .env
+cp printers.example.json config/printers.json
+cp go2rtc.example.yaml config/go2rtc/go2rtc.yaml
+```
 
-python -m venv .venv
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-# Linux / macOS:      source .venv/bin/activate
+### Step 2: Configure `config/printers.json`
 
+Edit `config/printers.json` with your printers' static LAN IPs:
+
+```json
+{
+  "printers": [
+    {
+      "id": "qidi_1",
+      "name": "QIDI Q2 #1",
+      "ip": "192.168.1.51",
+      "ssh_user": "mks",
+      "moonraker_port": 7125,
+      "fluidd_port": 10088,
+      "go2rtc_stream": "qidi_1",
+      "camera_url": "http://192.168.1.51:10088/webcam/?action=stream"
+    }
+  ]
+}
+```
+
+| Field | Required | Default | Description |
+| --- | --- | --- | --- |
+| `id` | Yes | `printer_N` | Unique URL-safe ID (letters, digits, `_`, `-`) |
+| `name` | Yes | `QIDI Printer #N` | Display name shown on the card |
+| `ip` | Yes | — | Static LAN IP or hostname of the printer |
+| `moonraker_port` | No | `7125` | Moonraker HTTP port |
+| `fluidd_port` | No | `10088` | Fluidd/Mainsail web UI port (`10088` on QIDI Q2, `80` on standard Klipper) |
+| `ssh_user` | No | `mks` | SSH username for the SSH shortcut & on-demand process list |
+| `go2rtc_stream` | No | Same as `id` | Stream name inside `config/go2rtc/go2rtc.yaml` |
+| `camera_url` | No | `http://<ip>:<fluidd_port>/webcam/?action=stream` | Raw MJPEG camera URL |
+
+*(Alternatively, instead of `config/printers.json`, you can define printers purely via environment variables: `PRINTER_1_NAME`, `PRINTER_1_IP`, `PRINTER_1_MOONRAKER_PORT`, `PRINTER_1_FLUIDD_PORT`, `PRINTER_2_IP`, etc.)*
+
+### Step 3: Configure `.env`
+
+Edit `.env` to control ports, integrations, and Docker Compose profiles:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `TZ` | `UTC` | Container timezone (e.g. `Europe/Warsaw`, `America/New_York`) |
+| `APP_TITLE` | `QIDI Fleet Control` | Dashboard header title |
+| `HOST_LABEL` | `Fleet Host` | Label shown on the host telemetry card |
+| `PANEL_PORT` | `8080` | Host HTTP port |
+| `BIND_HOST` | `127.0.0.1` | Bind address for local Python scripts (`0.0.0.0` to expose on LAN) |
+| `CAMERA_MODE` | `direct` | `direct` (MJPEG from printer) or `go2rtc` (WebRTC/MSE offload) |
+| `GO2RTC_PUBLIC_PORT` | `1984` | Public port for go2rtc streams |
+| `GO2RTC_PUBLIC_URL` | *(empty)* | Optional full URL override (e.g. `https://fleet.example.lan/go2rtc`) |
+| `SPOOLMAN_URL` | *(empty)* | Internal backend URL (`http://spoolman:8000` bundled, `http://<IP>:7912` external, or empty to disable) |
+| `SPOOLMAN_PUBLIC_PORT` | `7912` | Public port for the Spoolman header link |
+| `SPOOLMAN_PUBLIC_URL` | *(empty)* | Optional full browser URL override for Spoolman |
+| `TIMELAPSE_ENABLED` | `true` | Enable periodic `.mp4`/`.mkv`/`.webm` archiving from Moonraker |
+| `TIMELAPSE_HOST_DIR` | `./data/timelapses` | Host folder (or mounted USB drive path) for archived timelapses |
+| `TIMELAPSE_SYNC_INTERVAL_SEC` | `300` | Sync interval in seconds |
+| `TIMELAPSE_DELETE_SOURCE` | `false` | `false` = copy only; `true` = delete from printer after verified copy |
+| `SSH_KEY_PATH` | `~/.ssh/id_ed25519` | Private key path for on-demand printer process inspection |
+| `COMPOSE_PROFILES` | *(empty)* | Auto-enable Docker profiles on `docker compose up -d` (e.g. `go2rtc,spoolman`) |
+
+### Step 4: Configure `go2rtc` & HTTPS Reverse Proxy (Optional)
+
+If you use `CAMERA_MODE=go2rtc`, edit `config/go2rtc/go2rtc.yaml`:
+
+```yaml
+api:
+  listen: ":1984"
+  # Optional: protect the go2rtc API on your LAN
+  # username: admin
+  # password: change-me
+
+streams:
+  qidi_1:
+    - http://192.168.1.51:10088/webcam/?action=stream
+  qidi_2:
+    - http://192.168.1.52:10088/webcam/?action=stream
+```
+
+**Using HTTPS via Caddy or Nginx?** To avoid browser mixed-content errors when loading go2rtc streams over HTTPS, proxy `/go2rtc/*` on the same domain to port `1984` (the frontend automatically uses `/go2rtc` when accessed over `https://`):
+
+```caddyfile
+klipper.your-private-vpn.example {
+    handle_path /go2rtc/* {
+        reverse_proxy localhost:1984
+    }
+    reverse_proxy localhost:8080
+}
+```
+
+### Step 5: Configure Spoolman & `moonraker.conf` (Optional)
+
+1. Choose one of three Spoolman modes in `.env`:
+   - **Bundled Docker Spoolman:** set `COMPOSE_PROFILES=go2rtc,spoolman` and `SPOOLMAN_URL=http://spoolman:8000`
+   - **Existing Spoolman Server:** set `SPOOLMAN_URL=http://<SPOOLMAN_IP>:7912` and `SPOOLMAN_PUBLIC_URL=http://<SPOOLMAN_IP>:7912` *(inside Docker, use the host LAN IP or `host.docker.internal:7912`, never `localhost`)*
+   - **Disabled:** leave `SPOOLMAN_URL=` empty
+2. On **each printer**, open **Fluidd -> Configuration -> `moonraker.conf`** and add (see [`examples/moonraker-spoolman.conf`](examples/moonraker-spoolman.conf)):
+   ```ini
+   [spoolman]
+   server: http://<SPOOLMAN_HOST_IP>:7912
+   sync_rate: 5
+   ```
+3. Save and restart Moonraker.
+4. *(Optional for OrcaSlicer + QIDI Box)* In Spoolman, you can add a custom filament extra field named `orca_id` (e.g. `QFG90` for PETG, `QFL99` for PLA). When you assign a spool to a QIDI Box slot, QIDI Fleet Control writes both the spool's hex color and `orca_id` to Klipper's `save_variables`.
+
+### Step 6: Start with Docker (Linux Host Metrics / Build) or Pure Python
+
+#### Docker (build locally or pull from GHCR)
+
+```bash
+# Standard start (uses COMPOSE_PROFILES from .env)
+docker compose up -d --build
+
+# On Linux servers, include physical host CPU/RAM/thermal/disk metrics:
+docker compose -f docker-compose.yml -f docker-compose.linux-host.yml up -d --build
+```
+
+#### Pure Python (no Docker, no helper scripts)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn app:app --host 127.0.0.1 --port 8080
 ```
 
-Then open **`http://127.0.0.1:8080`** in your browser and add your printers in **Settings**.
-
-*(Convenience launchers `start.bat` for Windows and `start.sh` for Linux/macOS are also included — they simply run the exact commands above and bind to `127.0.0.1:8080`.)*
-
----
-
-## Spoolman Integration (Bundled vs. Existing vs. Disabled)
-
-QIDI Fleet Control supports three Spoolman setups — switchable anytime in the **Settings** modal:
-
-1. **Bundled Spoolman (Docker):**
-   - Start with `docker compose --profile spoolman up -d` (Spoolman UI runs on port `7912`).
-   - In **Settings -> Spoolman Internal URL**, enter `http://spoolman:8000` (leave Browser URL blank to auto-link `http://<host>:7912`).
-2. **Existing Spoolman Server:**
-   - In **Settings -> Spoolman Internal URL**, enter your existing server's LAN URL (e.g. `http://192.168.1.10:7912`) and optionally set the same value in **Spoolman Browser URL**.
-   - *(Note: if running inside Docker, use the host's LAN IP or `host.docker.internal:7912`, not `localhost`.)*
-3. **Disabled:**
-   - Leave **Spoolman Internal URL** empty. The Spoolman header link and spool bars stay cleanly hidden, and QIDI Box slots remain visible in read-only mode.
-
-### Configuring Moonraker on Your Printers for Spoolman
-
-Open **Fluidd -> Configuration -> `moonraker.conf`** on each printer and add (see [`examples/moonraker-spoolman.conf`](examples/moonraker-spoolman.conf)):
-
-```ini
-[spoolman]
-server: http://<SPOOLMAN_HOST_IP>:7912
-sync_rate: 5
-```
-
-Save and restart Moonraker. Clicking any **QIDI Box** slot in QIDI Fleet Control will now let you assign a Spoolman spool (syncing color, material, optional `orca_id` extra field, and active spool tracking).
+To expose a pure-Python instance to other devices on your trusted LAN (e.g. your phone), change `--host 127.0.0.1` to `--host 0.0.0.0`.
 
 ---
 
@@ -211,32 +340,15 @@ Everything else in the dashboard works normally without SSH keys.
 
 ---
 
-## Configuration Reference
-
-Settings saved via the browser **Settings** UI are persisted to `./config/printers.json` and `./config/settings.json`. You can also pre-populate them manually using [`printers.example.json`](printers.example.json) and [`.env.example`](.env.example).
-
-| Variable (`.env`) | Default | Description |
-| --- | --- | --- |
-| `PANEL_PORT` | `8080` | HTTP port for the dashboard |
-| `BIND_HOST` | `127.0.0.1` | Bind address for local scripts (`start.bat` / `start.sh`) |
-| `CAMERA_MODE` | `direct` | `direct` (MJPEG from printer) or `go2rtc` (WebRTC/MSE offload) |
-| `SPOOLMAN_URL` | *(empty)* | Backend URL to Spoolman (`http://spoolman:8000` when bundled, or `http://<IP>:7912`) |
-| `SPOOLMAN_PUBLIC_PORT` | `7912` | Public port used for the Spoolman header link |
-| `SPOOLMAN_PUBLIC_URL` | *(empty)* | Optional full browser URL override for Spoolman |
-| `GO2RTC_PUBLIC_PORT` | `1984` | Public port for go2rtc streams |
-| `TIMELAPSE_ENABLED` | `true` | Enable periodic `.mp4`/`.mkv`/`.webm` archiving from Moonraker |
-| `TIMELAPSE_DELETE_SOURCE` | `false` | Delete timelapse from printer after verified copy (keep `false` until verified) |
-| `COMPOSE_PROFILES` | *(empty)* | Optional Docker profiles (`go2rtc`, `spoolman`, or `go2rtc,spoolman`) |
-
----
-
 ## Troubleshooting & FAQ
 
 - **Printer shows `OFFLINE`:**
   - Verify Moonraker is reachable from the Fleet Control host: open `http://<PRINTER_IP>:7125/printer/info` in a browser or click **Test Connection** inside **Settings**.
 - **Cameras don't load in `go2rtc` mode:**
-  - Ensure `go2rtc` was started with `--profile go2rtc` and that `config/go2rtc/go2rtc.yaml` was generated (clicking **Save & Apply** in Settings automatically writes it).
-  - If accessing over HTTPS via a reverse proxy (Caddy/Nginx), proxy `/go2rtc/*` to `http://localhost:1984`.
+  - Ensure `go2rtc` was started with `--profile go2rtc` and that `config/go2rtc/go2rtc.yaml` has streams matching your printer IDs (clicking **Save & Apply** in Settings automatically regenerates it).
+- **Spoolman slot picker says "No spools found":**
+  - Open Spoolman (`http://<HOST>:7912`) and create at least one vendor, filament, and spool first.
+  - Check that `SPOOLMAN_URL` is reachable from the `fleet-control` container (`http://spoolman:8000` when bundled, or `http://<LAN_IP>:7912` when external).
 - **Can I use this with non-QIDI Klipper printers (Voron, RatRig, Creality/Ender with Klipper, etc.)?**
   - Yes! All standard Moonraker/Klipper features (status, temperatures, fans, pause/resume/cancel/E-stop, homing/jogging, 3D bed mesh, Shake&Tune, Spoolman, telemetry, timelapses) work with any Moonraker printer. QIDI Box sections simply remain hidden when `box_extras` is not present.
 
