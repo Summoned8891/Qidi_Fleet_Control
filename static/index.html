@@ -582,7 +582,7 @@
       opacity: 0.72;
     }
     .ams-block.loaded {
-      box-shadow: inset 0 -4px 0 var(--ams-accent, var(--success)), 0 0 0 1px var(--success);
+      box-shadow: inset 0 -2px 0 var(--success), 0 0 0 1px var(--success);
       border-color: var(--success);
     }
     .ams-mat {
@@ -610,10 +610,25 @@
     }
     .ams-ptfe-svg {
       width: 100%;
-      height: 46px;
+      height: 48px;
       display: block;
       margin-top: -1px;
+      overflow: visible;
     }
+    .ams-tube-idle { fill: none; stroke: color-mix(in srgb, var(--border) 70%, var(--muted)); stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .ams-tube-casing {
+      fill: none;
+      stroke: color-mix(in srgb, var(--text) 34%, transparent);
+      stroke-width: 6.5;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--text) 28%, transparent));
+      vector-effect: non-scaling-stroke;
+    }
+    .ams-tube-core { fill: none; stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .ams-hub-pill { fill: var(--card-elevated); stroke: color-mix(in srgb, var(--border) 70%, var(--muted)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+    .ams-hub-pill.active { stroke: color-mix(in srgb, var(--success) 75%, var(--text)); stroke-width: 1.7; }
+    .ams-hub-core { stroke: color-mix(in srgb, var(--text) 25%, transparent); stroke-width: 0.9; vector-effect: non-scaling-stroke; }
     .app-footer {
       display: flex;
       flex-wrap: wrap;
@@ -1238,7 +1253,7 @@
       gap: 0.6rem;
     }
   </style>
-  <link rel="stylesheet" href="/static/themes.css?v=1" />
+  <link rel="stylesheet" href="/static/themes.css?v=3" />
 </head>
 <body>
   <div class="container">
@@ -1819,14 +1834,16 @@
       // 4 slot centers across viewBox 0..400: 50, 150, 250, 350; hub centered at x=120
       const xs = [50, 150, 250, 350];
       const hubX = 120;
-      const paths = xs.map((x, i) => {
-        const isAct = i === activeIdx;
-        const stroke = isAct ? activeColor : 'rgba(148,163,184,0.42)';
-        const width = isAct ? 3.2 : 1.8;
-        return `<path d="M ${x} 0 L ${x} 20 L ${hubX} 20" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
-      }).join('');
-      const outStroke = activeIdx >= 0 ? activeColor : 'rgba(148,163,184,0.42)';
-      const outWidth = activeIdx >= 0 ? 3.4 : 1.8;
+      const idlePaths = xs.map((x, i) => (
+        i === activeIdx
+          ? ''
+          : `<path d="M ${x} 0 L ${x} 20 L ${hubX} 20" class="ams-tube-idle"/>`
+      )).join('');
+      const activePathD = activeIdx >= 0 ? `M ${xs[activeIdx]} 0 L ${xs[activeIdx]} 20 L ${hubX} 20 L ${hubX} 46` : '';
+      const activeTubeSvg = activeIdx >= 0
+        ? `<path d="${activePathD}" class="ams-tube-casing"/>
+           <path d="${activePathD}" class="ams-tube-core" stroke="${activeColor}"/>`
+        : `<line x1="${hubX}" y1="24" x2="${hubX}" y2="46" class="ams-tube-idle"/>`;
 
       return `
         <div class="ams-rack">
@@ -1849,9 +1866,10 @@
             }).join('')}
           </div>
           <svg class="ams-ptfe-svg" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true">
-            ${paths}
-            <line x1="${hubX}" y1="24" x2="${hubX}" y2="46" stroke="${outStroke}" stroke-width="${outWidth}"/>
-            <rect x="${hubX - 18}" y="13" width="36" height="14" rx="5" fill="var(--card)" stroke="rgba(148,163,184,0.65)" stroke-width="1.5"/>
+            ${idlePaths}
+            ${activeTubeSvg}
+            <rect x="${hubX - 20}" y="12" width="40" height="16" rx="6" class="ams-hub-pill ${activeIdx >= 0 ? 'active' : ''}"/>
+            ${activeIdx >= 0 ? `<rect x="${hubX - 11}" y="17" width="22" height="6" rx="3" fill="${activeColor}" class="ams-hub-core"/>` : ''}
           </svg>
         </div>`;
     }

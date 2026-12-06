@@ -87,7 +87,8 @@
 :root[data-theme="industrial"] .slot-card,
 :root[data-theme="industrial"] .qidi-box,
 :root[data-theme="industrial"] .fan-tile,
-:root[data-theme="industrial"] .spool-bar {
+:root[data-theme="industrial"] .spool-bar,
+:root[data-theme="industrial"] .ams-block {
   border-radius: 0.2rem;
 }
 :root[data-theme="industrial"] h1,
@@ -127,6 +128,16 @@
 }
 :root[data-theme="cyber"] .badge.printing {
   box-shadow: 0 0 10px rgba(0, 245, 160, 0.35);
+}
+:root[data-theme="cyber"] .ams-block.loaded {
+  box-shadow: inset 0 -2px 0 var(--success), 0 0 10px rgba(0, 245, 160, 0.3);
+}
+:root[data-theme="cyber"] .ams-tube-casing {
+  stroke: rgba(0, 245, 160, 0.42);
+  filter: drop-shadow(0 0 3px rgba(0, 245, 160, 0.45));
+}
+:root[data-theme="cyber"] .ams-hub-pill.active {
+  filter: drop-shadow(0 0 3px rgba(0, 245, 160, 0.4));
 }
 
 /* 5. Nordic Frost (Calm Scandinavian Low-Glare Dark Slate) */
@@ -194,6 +205,22 @@
 :root[data-theme="daylight"] .camera-box {
   background: #0f172a;
 }
+:root[data-theme="daylight"] .ams-hub-pill {
+  fill: #ffffff;
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.1));
+}
+:root[data-theme="daylight"] .ams-hub-pill.active {
+  stroke: color-mix(in srgb, var(--success) 70%, var(--border));
+  stroke-width: 1.5;
+}
+:root[data-theme="daylight"] .ams-tube-casing {
+  stroke: rgba(15, 23, 42, 0.14);
+  stroke-width: 5.5;
+  filter: none;
+}
+:root[data-theme="daylight"] .ams-hub-core {
+  stroke: rgba(15, 23, 42, 0.18);
+}
 
 /* 8. CRT Terminal (Retro Phosphor Green + Monospace + Subtle Scanlines) */
 :root[data-theme="crt"] {
@@ -227,8 +254,19 @@
 :root[data-theme="crt"] .slot-card,
 :root[data-theme="crt"] .qidi-box,
 :root[data-theme="crt"] .fan-tile,
-:root[data-theme="crt"] .spool-bar {
+:root[data-theme="crt"] .spool-bar,
+:root[data-theme="crt"] .ams-block {
   border-radius: 0.15rem;
+}
+:root[data-theme="crt"] .ams-block.loaded {
+  box-shadow: inset 0 -2px 0 var(--success), 0 0 10px rgba(51, 255, 102, 0.35);
+}
+:root[data-theme="crt"] .ams-tube-casing {
+  stroke: rgba(51, 255, 102, 0.48);
+  filter: drop-shadow(0 0 3px rgba(51, 255, 102, 0.55));
+}
+:root[data-theme="crt"] .ams-hub-pill.active {
+  filter: drop-shadow(0 0 3px rgba(51, 255, 102, 0.45));
 }
 :root[data-theme="crt"] .card {
   box-shadow: 0 0 18px rgba(51, 255, 102, 0.08);
