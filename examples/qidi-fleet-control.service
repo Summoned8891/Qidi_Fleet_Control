@@ -1,0 +1,24 @@
+# Optional systemd service for running QIDI Fleet Control on Linux without Docker
+#
+# Installation:
+#   1. Replace YOUR_USER and /path/to/Qidi_Fleet_Control below.
+#   2. sudo cp examples/qidi-fleet-control.service /etc/systemd/system/
+#   3. sudo systemctl daemon-reload
+#   4. sudo systemctl enable --now qidi-fleet-control
+#   5. Check status: sudo systemctl status qidi-fleet-control
+
+[Unit]
+Description=QIDI Fleet Control (Klipper Fleet Dashboard)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=YOUR_USER
+WorkingDirectory=/path/to/Qidi_Fleet_Control
+ExecStart=/path/to/Qidi_Fleet_Control/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

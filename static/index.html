@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark light" />
   <title>QIDI Fleet Control — Klipper Panel</title>
   <script src="/static/themes.js?v=1"></script>
+  <script src="/static/i18n.js?v=1"></script>
   <style>
     :root {
       color-scheme: dark light;
@@ -37,6 +38,7 @@
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body {
       max-width: 100%;
       overflow-x: clip;
@@ -55,6 +57,83 @@
       padding: 1.25rem;
       display: grid;
       gap: 1.25rem;
+      transition: max-width 0.2s ease;
+    }
+    .container.layout-wide {
+      max-width: 100%;
+    }
+
+    .workspace-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    .side-sections {
+      display: grid;
+      gap: 1.25rem;
+      min-width: 0;
+      align-content: start;
+    }
+    @media (min-width: 1024px) {
+      .container.layout-wide .workspace-layout {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 1rem;
+        overflow-x: auto;
+        padding-bottom: 0.6rem;
+      }
+      .container.layout-wide #fleet {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        gap: 1rem;
+        align-items: stretch;
+        flex: 0 0 auto;
+      }
+      .container.layout-wide #fleet > article.card {
+        flex: 0 0 820px;
+        width: 820px;
+        max-height: 515px;
+        overflow-y: auto;
+      }
+      .container.layout-wide .side-sections {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        gap: 1rem;
+        align-items: stretch;
+        flex: 0 0 auto;
+      }
+      .container.layout-wide .side-sections > section.card {
+        flex: 0 0 320px;
+        width: 320px;
+        max-height: 515px;
+        overflow-y: auto;
+        transition: width 0.18s ease, flex-basis 0.18s ease;
+      }
+      .container.layout-wide .side-sections > section.card:has(details[open]) {
+        flex: 0 0 460px;
+        width: 460px;
+      }
+      .container.layout-wide .side-sections > section#system-section.card:has(details[open]) {
+        flex: 0 0 680px;
+        width: 680px;
+      }
+      .container.layout-wide .side-sections > section#recent-prints-section.card:has(details[open]) {
+        flex: 0 0 780px;
+        width: 780px;
+      }
+      .container.layout-wide .side-sections .telemetry-grid {
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+      .container.layout-wide .side-sections .chart-canvas {
+        height: 110px;
+      }
+      .container.layout-wide .side-sections .temp-chart-canvas {
+        height: 145px;
+      }
     }
 
     header {
@@ -111,6 +190,9 @@
       gap: 1.25rem;
       align-items: start;
     }
+    .fleet-grid.layout-vertical {
+      grid-template-columns: 1fr;
+    }
 
     .card {
       background: var(--card);
@@ -122,12 +204,72 @@
       min-width: 0;
       align-content: start;
     }
+    .card-body-split {
+      display: grid;
+      gap: 1rem;
+      min-width: 0;
+    }
+    .card-left-col,
+    .card-main-col {
+      display: contents;
+    }
+    .card .actions { order: 10; }
+    @media (min-width: 880px) {
+      .container.layout-wide .card .actions { order: 0; }
+      .container.layout-wide .card-body-split {
+        grid-template-columns: 340px minmax(0, 1fr);
+        align-items: start;
+        gap: 1rem;
+      }
+      .container.layout-wide .card-body-split:not(.has-cam) {
+        grid-template-columns: 280px minmax(0, 1fr);
+      }
+      .container.layout-wide .card-left-col,
+      .container.layout-wide .card-main-col {
+        display: grid;
+        gap: 0.75rem;
+        min-width: 0;
+        align-content: start;
+      }
+    }
 
     .card-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
+      gap: 0.6rem;
+    }
+    .card-header-right {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .quick-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.24rem 0.55rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .quick-chip:hover { border-color: var(--accent); color: var(--text); }
+    .quick-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+    .quick-chip.cam-on {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 15%, var(--card));
+    }
+    .quick-chip.light-on {
+      border-color: var(--warning);
+      color: var(--text);
+      background: color-mix(in srgb, var(--warning) 24%, var(--card));
     }
     .card-title-wrap {
       display: inline-flex;
@@ -355,6 +497,353 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .slot-card.style-compact {
+      min-height: 82px;
+      padding: 0.45rem 0.35rem;
+      gap: 0.2rem;
+    }
+    .slot-swatch-lg {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(148, 163, 184, 0.7);
+      flex-shrink: 0;
+    }
+    .slot-bar-wrap {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin: 0.25rem 0;
+    }
+    .slot-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* AMS Hub visualization style */
+    .ams-rack {
+      display: grid;
+      gap: 0;
+    }
+    .ams-slots-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+    .ams-slot-col {
+      display: grid;
+      justify-items: center;
+      gap: 0.3rem;
+      min-width: 0;
+    }
+    .ams-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1.5px solid var(--muted);
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      position: relative;
+    }
+    .ams-slot-col.loaded .ams-badge {
+      border-color: var(--success);
+      color: var(--success);
+    }
+    .ams-block {
+      width: 100%;
+      min-height: 92px;
+      border-radius: 0.45rem;
+      border: 1.5px solid var(--border);
+      padding: 0.45rem 0.3rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .ams-block.readonly { cursor: default; }
+    .ams-block:not(.readonly):hover { border-color: var(--accent); transform: translateY(-1px); }
+    .ams-block.empty {
+      background: color-mix(in srgb, var(--card) 85%, transparent) !important;
+      color: var(--muted) !important;
+      border-style: dashed;
+      opacity: 0.72;
+    }
+    .ams-block.loaded {
+      box-shadow: inset 0 -4px 0 var(--ams-accent, var(--success)), 0 0 0 1px var(--success);
+      border-color: var(--success);
+    }
+    .ams-mat {
+      font-weight: 800;
+      font-size: 0.85rem;
+      letter-spacing: 0.02em;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ams-sub {
+      font-size: 0.68rem;
+      opacity: 0.85;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ams-weight {
+      font-size: 0.68rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.92;
+    }
+    .ams-ptfe-svg {
+      width: 100%;
+      height: 46px;
+      display: block;
+      margin-top: -1px;
+    }
+    .app-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .app-footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .app-footer a:hover { text-decoration: underline; }
+    .sections-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.35rem 0.75rem;
+      margin-bottom: 1rem;
+      padding: 0.65rem 0.75rem;
+      border-radius: 0.6rem;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+    }
+
+    /* Recent Prints & Catalog table */
+    .prints-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .prints-search {
+      flex: 1 1 180px;
+      min-width: 150px;
+      padding: 0.4rem 0.65rem;
+      border-radius: 0.45rem;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      color: var(--text);
+      font-size: 0.82rem;
+    }
+    .prints-select {
+      padding: 0.4rem 0.6rem;
+      border-radius: 0.45rem;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      color: var(--text);
+      font-size: 0.8rem;
+    }
+    .tag-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .tag-pill {
+      padding: 0.22rem 0.58rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tag-pill:hover { border-color: var(--accent); color: var(--text); }
+    .tag-pill.active {
+      background: color-mix(in srgb, var(--accent) 22%, var(--card));
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .tag-PROD { --tag-c: #22c55e; }
+    .tag-TEST { --tag-c: #f59e0b; }
+    .tag-CAL  { --tag-c: #38bdf8; }
+    .tag-WORK { --tag-c: #a855f7; }
+    .tag-FUN  { --tag-c: #ec4899; }
+    .tag-pill[class*="tag-"].active,
+    .tag-select[class*="tag-"] {
+      border-color: var(--tag-c);
+      color: var(--tag-c);
+      background: color-mix(in srgb, var(--tag-c) 16%, var(--card));
+    }
+    .tag-select {
+      padding: 0.2rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .prints-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      background: var(--card-elevated);
+    }
+    .prints-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    .prints-table th,
+    .prints-table td {
+      padding: 0.5rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    .prints-table th {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: var(--card);
+      white-space: nowrap;
+    }
+    .prints-table tr:last-child td { border-bottom: 0; }
+    .prints-table tr.is-fav td:first-child { box-shadow: inset 3px 0 0 var(--warning); }
+    .fav-btn {
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      font-size: 1.05rem;
+      line-height: 1;
+      color: var(--muted);
+      padding: 0.15rem 0.25rem;
+    }
+    .fav-btn.on { color: #facc15; }
+    .fav-btn:hover { transform: scale(1.15); }
+    .print-thumb-btn {
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 0.4rem;
+      overflow: hidden;
+      width: 44px;
+      height: 44px;
+      background: var(--card);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .print-thumb-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .print-name-cell {
+      max-width: 280px;
+    }
+    .print-name-main {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: block;
+    }
+    .print-name-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.15rem;
+    }
+    .st-dot { font-weight: 700; text-transform: uppercase; }
+    .st-dot.completed { color: var(--success); }
+    .st-dot.cancelled { color: var(--warning); }
+    .st-dot.error, .st-dot.klippy_shutdown { color: var(--danger); }
+    dialog#thumb-dialog:modal {
+      max-width: 92vw;
+      width: auto;
+      padding: 1rem;
+    }
+    dialog#thumb-dialog img {
+      max-width: min(512px, 85vw);
+      max-height: 75vh;
+      display: block;
+      border-radius: 0.5rem;
+      background: var(--card-elevated);
+    }
+    dialog#reprint-dialog:modal {
+      max-width: 520px;
+      width: calc(100% - 1.5rem);
+    }
+    .preflight-list {
+      display: grid;
+      gap: 0.45rem;
+      margin: 0.75rem 0 0.9rem;
+    }
+    .preflight-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.5rem 0.65rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      font-size: 0.8rem;
+    }
+    .preflight-row.warn {
+      border-color: var(--warning);
+      background: color-mix(in srgb, var(--warning) 12%, var(--card-elevated));
+    }
+    .preflight-row.danger {
+      border-color: var(--danger);
+      background: color-mix(in srgb, var(--danger) 14%, var(--card-elevated));
+    }
+    .preflight-row.ok {
+      border-color: var(--success);
+    }
+    .reprint-disclaimer {
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 0.6rem 0.75rem;
+      border-radius: 0.55rem;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      margin-bottom: 1rem;
+    }
+    .reprint-disclaimer a { color: var(--accent); }
     .slot-card.readonly { cursor: default; }
     .slot-card:not(.readonly):hover { border-color: var(--accent); }
     .slot-weight {
@@ -761,74 +1250,166 @@
       <nav class="nav-links" aria-label="Quick links">
         <a id="link-spoolman" class="btn" href="#" target="_blank" rel="noopener" hidden>Spoolman</a>
         <a id="link-go2rtc" class="btn" href="#" target="_blank" rel="noopener" hidden>go2rtc Streams</a>
-        <button id="btn-test-conn" type="button" class="btn">Test Connection</button>
-        <button id="btn-toggle-cams" type="button" class="btn">Show Live Cameras</button>
-        <button id="btn-open-settings" type="button" class="btn">Settings</button>
-        <select id="theme-select" class="btn theme-select" aria-label="Select UI theme"></select>
+        <button id="btn-test-conn" type="button" class="btn" data-i18n="nav.test_connection">Test Connection</button>
+        <button id="btn-toggle-cams" type="button" class="btn" data-i18n="nav.all_cams_off">All Cameras: OFF</button>
+        <button id="btn-open-settings" type="button" class="btn" data-i18n="nav.settings">Settings</button>
       </nav>
     </header>
 
-    <main id="fleet" class="fleet-grid"></main>
+    <div class="workspace-layout">
+      <main id="fleet" class="fleet-grid"></main>
 
-    <section class="card" aria-label="System and Resource Monitoring">
-      <details id="system-details" class="collapsible-details">
-        <summary>
-          <span class="timelapse-summary-title">
-            <span class="timelapse-chevron" aria-hidden="true">▸</span>
-            <span>System &amp; Resource Monitoring</span>
-            <span id="sys-summary-badge" class="badge">Loading…</span>
-          </span>
-          <span style="font-size:0.8rem;color:var(--muted)">CPU, RAM, Disk, Network &amp; Processes</span>
-        </summary>
-        <div class="timelapse-body">
-          <div id="telemetry-grid" class="telemetry-grid">
-            <div style="font-size:0.85rem;color:var(--muted)">Collecting system metrics...</div>
-          </div>
-        </div>
-      </details>
-    </section>
+      <aside class="side-sections" aria-label="Monitoring, Charts and Archive">
+        <section id="recent-prints-section" class="card" aria-label="Recent Prints and Catalog">
+          <details id="recent-prints-details" class="collapsible-details">
+            <summary>
+              <span class="timelapse-summary-title">
+                <span class="timelapse-chevron" aria-hidden="true">▸</span>
+                <span data-i18n="section.recent_prints">Recent Prints</span>
+                <span id="prints-count" class="badge">0</span>
+              </span>
+              <span style="font-size:0.8rem;color:var(--muted)" data-i18n="section.recent_prints_sub">History, Tags, Favorites &amp; Reprint</span>
+            </summary>
+            <div class="timelapse-body">
+              <div class="prints-toolbar">
+                <input id="prints-search" class="prints-search" type="search" placeholder="Search prints..." data-i18n-placeholder="prints.search" aria-label="Search prints" />
+                <select id="prints-printer-filter" class="prints-select" aria-label="Filter by printer">
+                  <option value="all" data-i18n="prints.all_printers">All Printers</option>
+                </select>
+                <select id="prints-sort" class="prints-select" aria-label="Sort prints">
+                  <option value="date_desc" data-i18n="prints.sort_newest">Date: Newest</option>
+                  <option value="date_asc" data-i18n="prints.sort_oldest">Date: Oldest</option>
+                  <option value="dur_desc" data-i18n="prints.sort_longest">Duration: Longest</option>
+                  <option value="name_asc" data-i18n="prints.sort_name">Name: A–Z</option>
+                </select>
+                <button id="btn-pin-favs" type="button" class="tag-pill active" data-i18n="prints.pin_favs" title="Pin favorites to the top of the list">★ Favorites First</button>
+                <button id="btn-refresh-prints" type="button" class="btn" style="padding:0.35rem 0.65rem;font-size:0.78rem" data-i18n="prints.refresh">Refresh</button>
+              </div>
+              <div id="prints-tag-filters" class="tag-filter-row">
+                <button type="button" class="tag-pill active" data-tag-filter="all">All</button>
+                <button type="button" class="tag-pill tag-PROD" data-tag-filter="PROD">PROD</button>
+                <button type="button" class="tag-pill tag-TEST" data-tag-filter="TEST">TEST</button>
+                <button type="button" class="tag-pill tag-CAL" data-tag-filter="CAL">CAL</button>
+                <button type="button" class="tag-pill tag-WORK" data-tag-filter="WORK">WORK</button>
+                <button type="button" class="tag-pill tag-FUN" data-tag-filter="FUN">FUN</button>
+                <button type="button" class="tag-pill" data-tag-filter="untagged">Untagged</button>
+              </div>
+              <div class="prints-table-wrap">
+                <table class="prints-table">
+                  <thead>
+                    <tr>
+                      <th aria-label="Favorite">★</th>
+                      <th data-i18n="prints.col_preview">Preview</th>
+                      <th data-i18n="prints.col_name">Name</th>
+                      <th data-i18n="prints.col_tag">Tag</th>
+                      <th data-i18n="prints.col_last_printed">Last Printed</th>
+                      <th data-i18n="prints.col_duration">Duration</th>
+                      <th data-i18n="prints.col_action">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="prints-tbody">
+                    <tr><td colspan="7" style="color:var(--muted);text-align:center;padding:1rem">Expand to load print history from Moonraker...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+        </section>
 
-    <section class="card" aria-label="Temperature Charts">
-      <details id="temp-charts-details" class="collapsible-details">
-        <summary>
-          <span class="timelapse-summary-title">
-            <span class="timelapse-chevron" aria-hidden="true">▸</span>
-            <span>Temperature History Charts</span>
-            <span id="temp-summary-badge" class="badge">1h live</span>
-          </span>
-          <span style="font-size:0.8rem;color:var(--muted)">Nozzle, Bed, Chamber &amp; QIDI Box</span>
-        </summary>
-        <div class="timelapse-body">
-          <div id="temp-charts-grid" class="telemetry-grid">
-            <div style="font-size:0.85rem;color:var(--muted)">Collecting temperature history...</div>
-          </div>
-        </div>
-      </details>
-    </section>
+        <section id="system-section" class="card" aria-label="System and Resource Monitoring">
+          <details id="system-details" class="collapsible-details">
+            <summary>
+              <span class="timelapse-summary-title">
+                <span class="timelapse-chevron" aria-hidden="true">▸</span>
+                <span data-i18n="section.system_monitoring">System &amp; Resource Monitoring</span>
+                <span id="sys-summary-badge" class="badge">Loading…</span>
+              </span>
+              <span style="font-size:0.8rem;color:var(--muted)" data-i18n="section.system_monitoring_sub">CPU, RAM, Disk, Network &amp; Processes</span>
+            </summary>
+            <div class="timelapse-body">
+              <div id="telemetry-grid" class="telemetry-grid">
+                <div style="font-size:0.85rem;color:var(--muted)">Collecting system metrics...</div>
+              </div>
+            </div>
+          </details>
+        </section>
 
-    <section id="timelapse-section" class="card" aria-label="Timelapse Archive" hidden>
-      <details id="timelapse-details" class="timelapse-details">
-        <summary>
-          <span class="timelapse-summary-title">
-            <span class="timelapse-chevron" aria-hidden="true">▸</span>
-            <span>Timelapse Archive</span>
-            <span id="tl-count" class="badge">0</span>
-          </span>
-          <span style="font-size:0.8rem;color:var(--muted)">Click to expand</span>
-        </summary>
-        <div class="timelapse-body">
-          <div class="timelapse-toolbar">
-            <span id="tl-subtitle" style="font-size:0.8rem;color:var(--muted)">Archived timelapses</span>
-            <button id="btn-sync-tl" type="button" class="btn">Sync Now</button>
-          </div>
-          <div id="timelapse-list" class="timelapse-list">
-            <div style="font-size:0.85rem;color:var(--muted)">Loading archived timelapses...</div>
-          </div>
-        </div>
-      </details>
-    </section>
+        <section id="temp-charts-section" class="card" aria-label="Temperature Charts">
+          <details id="temp-charts-details" class="collapsible-details">
+            <summary>
+              <span class="timelapse-summary-title">
+                <span class="timelapse-chevron" aria-hidden="true">▸</span>
+                <span data-i18n="section.temp_charts">Temperature History Charts</span>
+                <span id="temp-summary-badge" class="badge">1h live</span>
+              </span>
+              <span style="font-size:0.8rem;color:var(--muted)" data-i18n="section.temp_charts_sub">Nozzle, Bed, Chamber &amp; QIDI Box</span>
+            </summary>
+            <div class="timelapse-body">
+              <div id="temp-charts-grid" class="telemetry-grid">
+                <div style="font-size:0.85rem;color:var(--muted)">Collecting temperature history...</div>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <section id="timelapse-section" class="card" aria-label="Timelapse Archive" hidden>
+          <details id="timelapse-details" class="timelapse-details">
+            <summary>
+              <span class="timelapse-summary-title">
+                <span class="timelapse-chevron" aria-hidden="true">▸</span>
+                <span data-i18n="section.timelapses">Timelapse Archive</span>
+                <span id="tl-count" class="badge">0</span>
+              </span>
+              <span style="font-size:0.8rem;color:var(--muted)" data-i18n="section.click_expand">Click to expand</span>
+            </summary>
+            <div class="timelapse-body">
+              <div class="timelapse-toolbar">
+                <span id="tl-subtitle" style="font-size:0.8rem;color:var(--muted)">Archived timelapses</span>
+                <button id="btn-sync-tl" type="button" class="btn">Sync Now</button>
+              </div>
+              <div id="timelapse-list" class="timelapse-list">
+                <div style="font-size:0.85rem;color:var(--muted)">Loading archived timelapses...</div>
+              </div>
+            </div>
+          </details>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="app-footer">
+      <span id="footer-version">QIDI Fleet Control</span>
+      <span>
+        100% Local (No Telemetry) &middot;
+        <a href="https://github.com/Summoned8891/Qidi_Fleet_Control/releases" target="_blank" rel="noopener">Check GitHub Releases &rarr;</a>
+      </span>
+    </footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Print Thumbnail Lightbox -->
+  <dialog id="thumb-dialog" aria-labelledby="thumb-dialog-title">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:0.6rem">
+      <h1 id="thumb-dialog-title" style="margin:0;font-size:0.95rem">Preview</h1>
+      <form method="dialog"><button class="btn" autofocus>Close</button></form>
+    </div>
+    <img id="thumb-dialog-img" src="" alt="Print preview" />
+  </dialog>
+
+  <!-- Reprint Pre-Flight Confirmation modal -->
+  <dialog id="reprint-dialog" aria-labelledby="reprint-title">
+    <h1 id="reprint-title">Reprint File</h1>
+    <p id="reprint-sub" style="margin-bottom:0.5rem"></p>
+    <div id="reprint-preflight" class="preflight-list"></div>
+    <div class="reprint-disclaimer">
+      <strong>Safety Notice:</strong> Reprint has been tested on <strong>QIDI Q2</strong> only.
+      Always confirm the build plate is clear, verify loaded filaments, and monitor the start of the print.
+      <a href="https://github.com/Summoned8891/Qidi_Fleet_Control/blob/main/docs/REPRINT_AND_CATALOG.md" target="_blank" rel="noopener">How Reprint works &amp; safety notes &rarr;</a>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="btn-reprint-cancel" class="btn">Cancel</button>
+      <button type="button" id="btn-reprint-confirm" class="btn btn-primary">Start Print</button>
+    </div>
+  </dialog>
 
   <!-- Confirmation modal -->
   <dialog id="confirm-dialog" aria-labelledby="confirm-title">
@@ -885,16 +1466,16 @@
 
   <!-- Fleet Settings & First-Run Setup modal -->
   <dialog id="settings-dialog" aria-labelledby="settings-title">
-    <h1 id="settings-title">Fleet Setup &amp; Settings</h1>
+    <h1 id="settings-title" data-i18n="settings.title">Fleet Setup &amp; Settings</h1>
     <p style="margin-bottom:1rem">Configure your printers, cameras, Spoolman, and timelapse archiving directly in the browser. Changes are saved to <code>config/printers.json</code> and <code>config/settings.json</code> and applied immediately.</p>
 
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.55rem">
-      <strong style="font-size:0.95rem">Printers</strong>
-      <button type="button" id="btn-add-printer-row" class="btn btn-primary" style="padding:0.35rem 0.7rem;font-size:0.8rem">+ Add Printer</button>
+      <strong style="font-size:0.95rem" data-i18n="settings.printers">Printers</strong>
+      <button type="button" id="btn-add-printer-row" class="btn btn-primary" style="padding:0.35rem 0.7rem;font-size:0.8rem" data-i18n="settings.add_printer">+ Add Printer</button>
     </div>
     <div id="settings-printers-list" style="display:grid;gap:0.65rem;margin-bottom:1.1rem"></div>
 
-    <strong style="display:block;font-size:0.95rem;margin-bottom:0.55rem">General &amp; Integrations</strong>
+    <strong style="display:block;font-size:0.95rem;margin-bottom:0.55rem" data-i18n="settings.general">General &amp; Integrations</strong>
     <div class="form-grid">
       <div class="field">
         <label for="set-app-title">Dashboard Title</label>
@@ -923,6 +1504,42 @@
         <label for="set-spoolman-public-url">Spoolman Browser URL (optional)</label>
         <input id="set-spoolman-public-url" type="text" placeholder="Leave blank to use http://<host>:7912" />
       </div>
+      <div class="field">
+        <label for="lang-select" data-i18n="settings.language">Language</label>
+        <select id="lang-select" aria-label="Select UI language"></select>
+      </div>
+      <div class="field">
+        <label for="theme-select" data-i18n="settings.theme">UI Theme</label>
+        <select id="theme-select" aria-label="Select UI theme"></select>
+      </div>
+      <div class="field">
+        <label for="set-ui-layout" data-i18n="settings.layout">Dashboard Layout</label>
+        <select id="set-ui-layout">
+          <option value="grid">Standard Grid (cards stacked vertically)</option>
+          <option value="vertical">Horizontal Strip (single-row widescreen)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="set-spool-style" data-i18n="settings.spool_style">Spool Visualization (QIDI Box)</label>
+        <select id="set-spool-style">
+          <option value="ring">Classic Spool (Ring SVG)</option>
+          <option value="ams">AMS Hub (Block &amp; PTFE Diagram)</option>
+          <option value="cylinder">Spool Roll (Side View)</option>
+          <option value="bar">Filament Level Bar</option>
+          <option value="compact">Compact Swatch</option>
+        </select>
+      </div>
+    </div>
+
+    <strong style="display:block;font-size:0.95rem;margin-bottom:0.45rem" data-i18n="settings.visible_sections">Visible Dashboard Sections</strong>
+    <div class="sections-grid">
+      <label class="check-row"><input id="sec-cameras" type="checkbox" checked /><span>Live Cameras</span></label>
+      <label class="check-row"><input id="sec-qidi-box" type="checkbox" checked /><span>QIDI Box Rack</span></label>
+      <label class="check-row"><input id="sec-light-fans" type="checkbox" checked /><span>Light &amp; Fans Controls</span></label>
+      <label class="check-row"><input id="sec-recent-prints" type="checkbox" checked /><span>Recent Prints</span></label>
+      <label class="check-row"><input id="sec-system" type="checkbox" checked /><span>System Monitoring</span></label>
+      <label class="check-row"><input id="sec-temps" type="checkbox" checked /><span>Temperature Charts</span></label>
+      <label class="check-row"><input id="sec-timelapses" type="checkbox" checked /><span>Timelapse Archive</span></label>
     </div>
 
     <label class="check-row">
@@ -936,17 +1553,23 @@
 
     <div id="settings-error" style="color:var(--danger);font-size:0.85rem;margin-bottom:0.75rem" hidden></div>
 
-    <div class="dialog-actions">
-      <button type="button" id="btn-settings-cancel" class="btn">Cancel</button>
-      <button type="button" id="btn-settings-save" class="btn btn-primary">Save &amp; Apply</button>
+    <div class="dialog-actions" style="flex-wrap:wrap">
+      <a class="btn" href="/api/config/export" download="qidi-fleet-backup.json" style="margin-right:auto" data-i18n="settings.export">Export Backup</a>
+      <button type="button" id="btn-config-import" class="btn" data-i18n="settings.import">Import Backup</button>
+      <input type="file" id="config-import-file" accept=".json,application/json" hidden />
+      <button type="button" id="btn-settings-cancel" class="btn" data-i18n="settings.cancel">Cancel</button>
+      <button type="button" id="btn-settings-save" class="btn btn-primary" data-i18n="settings.save">Save &amp; Apply</button>
     </div>
   </dialog>
 
   <script>
     const host = window.location.hostname;
     let camerasVisible = false;
+    const perPrinterCamState = {};
+    const lastPrintersMap = {};
     let pendingAction = null;
     let appConfig = {
+      app_version: '0.2.0',
       app_title: 'QIDI Fleet Control',
       host_label: 'Fleet Host',
       camera_mode: 'direct',
@@ -956,7 +1579,29 @@
       spoolman_port: 7912,
       spoolman_public_url: '',
       timelapse_enabled: true,
+      ui_layout: 'grid',
+      spool_style: 'ring',
+      sections: {
+        cameras: true,
+        qidi_box: true,
+        light_fans: true,
+        recent_prints: true,
+        system_monitoring: true,
+        temperature_charts: true,
+        timelapses: true,
+      },
     };
+
+    function isSectionEnabled(key) {
+      return !appConfig.sections || appConfig.sections[key] !== false;
+    }
+
+    function isPrinterCameraVisible(printerId) {
+      if (Object.prototype.hasOwnProperty.call(perPrinterCamState, printerId)) {
+        return !!perPrinterCamState[printerId];
+      }
+      return camerasVisible;
+    }
 
     const dialog = document.getElementById('confirm-dialog');
     const confirmTitle = document.getElementById('confirm-title');
@@ -989,6 +1634,11 @@
       const m = Math.floor((sec % 3600) / 60);
       const s = Math.floor(sec % 60);
       return h > 0 ? `${h}h ${m}m` : `${m}m ${s}s`;
+    }
+
+    function safeCssColor(raw, fallback = '#64748b') {
+      const s = String(raw || '').trim();
+      return /^#?[0-9a-fA-F]{3,8}$/.test(s) ? (s.startsWith('#') ? s : `#${s}`) : fallback;
     }
 
     function escapeHtml(str) {
@@ -1048,8 +1698,34 @@
       }
     }
 
-    function spoolSvg(color) {
-      const safeColor = escapeHtml(color || '#64748b');
+    function spoolVisualHtml(slot) {
+      const style = appConfig.spool_style || 'ring';
+      const safeColor = escapeHtml(slot.color || '#64748b');
+      if (style === 'compact') {
+        return `<span class="slot-swatch-lg" style="background:${safeColor}" aria-hidden="true"></span>`;
+      }
+      if (style === 'bar') {
+        const pct = slot.remaining_weight != null
+          ? Math.max(4, Math.min(100, Math.round((Number(slot.remaining_weight) / 1000) * 100)))
+          : (slot.inserted ? 100 : 0);
+        return `
+          <div class="slot-bar-wrap" aria-hidden="true">
+            <div class="slot-bar-fill" style="width:${pct}%;background:${safeColor}"></div>
+          </div>`;
+      }
+      if (style === 'cylinder') {
+        const fillW = slot.remaining_weight != null
+          ? Math.max(4, Math.min(22, Math.round((Number(slot.remaining_weight) / 1000) * 22)))
+          : (slot.inserted ? 20 : 0);
+        const fillX = 7 + (22 - fillW) / 2;
+        return `
+          <svg class="slot-spool-svg" viewBox="0 0 36 36" aria-hidden="true">
+            <rect x="4" y="6" width="3" height="24" rx="1.2" fill="rgba(148,163,184,0.8)"/>
+            <rect x="29" y="6" width="3" height="24" rx="1.2" fill="rgba(148,163,184,0.8)"/>
+            <rect x="7" y="13" width="22" height="10" rx="2" fill="var(--card-elevated)" stroke="rgba(148,163,184,0.35)" stroke-width="1"/>
+            ${fillW > 0 ? `<rect x="${fillX}" y="9" width="${fillW}" height="18" rx="2.5" fill="${safeColor}" stroke="rgba(15,23,42,0.45)" stroke-width="1"/>` : ''}
+          </svg>`;
+      }
       return `
         <svg class="slot-spool-svg" viewBox="0 0 36 36" aria-hidden="true">
           <circle cx="18" cy="18" r="15" fill="${safeColor}" stroke="rgba(148,163,184,0.65)" stroke-width="2"/>
@@ -1125,10 +1801,68 @@
       }
     }
 
+    function contrastTextForHex(hex) {
+      const clean = String(hex || '').replace('#', '');
+      if (clean.length !== 6) return '#f8fafc';
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+      return yiq >= 145 ? '#0f172a' : '#f8fafc';
+    }
+
+    function renderAmsBoxSlots(printer, box, canPick) {
+      const boxLetter = String.fromCharCode(64 + Math.max(1, Number(box.index) || 1));
+      const slots = box.slots || [];
+      const activeIdx = slots.findIndex(s => s.loaded);
+      const activeColor = activeIdx >= 0 ? escapeHtml(slots[activeIdx].color || '#22c55e') : '#64748b';
+      // 4 slot centers across viewBox 0..400: 50, 150, 250, 350; hub centered at x=120
+      const xs = [50, 150, 250, 350];
+      const hubX = 120;
+      const paths = xs.map((x, i) => {
+        const isAct = i === activeIdx;
+        const stroke = isAct ? activeColor : 'rgba(148,163,184,0.42)';
+        const width = isAct ? 3.2 : 1.8;
+        return `<path d="M ${x} 0 L ${x} 20 L ${hubX} 20" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
+      }).join('');
+      const outStroke = activeIdx >= 0 ? activeColor : 'rgba(148,163,184,0.42)';
+      const outWidth = activeIdx >= 0 ? 3.4 : 1.8;
+
+      return `
+        <div class="ams-rack">
+          <div class="ams-slots-grid">
+            ${slots.map((s, idx) => {
+              const bg = s.inserted ? escapeHtml(s.color || '#334155') : '';
+              const fg = s.inserted ? contrastTextForHex(s.color || '#334155') : '';
+              return `
+                <div class="ams-slot-col ${s.loaded ? 'loaded' : ''}">
+                  <span class="ams-badge">${boxLetter}${idx + 1}</span>
+                  <button type="button" class="ams-block ${s.loaded ? 'loaded' : ''} ${!s.inserted ? 'empty' : ''} ${canPick ? '' : 'readonly'}"
+                    style="${s.inserted ? `background:${bg};color:${fg};--ams-accent:${bg}` : ''}"
+                    ${canPick ? `data-slot-picker="1" data-printer-id="${escapeHtml(printer.id)}" data-printer-name="${escapeHtml(printer.name)}" data-slot-global="${s.global_index}" data-slot-num="${s.index}"` : ''}
+                    title="${canPick ? `Click to assign Spoolman spool to ${boxLetter}${idx + 1}` : `${boxLetter}${idx + 1}`}">
+                    <span class="ams-mat">${s.inserted ? escapeHtml(s.material) : 'Empty'}</span>
+                    ${s.spool_name ? `<span class="ams-sub">${escapeHtml(s.spool_name)}</span>` : ''}
+                    ${s.remaining_weight != null ? `<span class="ams-weight">${s.remaining_weight} g</span>` : ''}
+                  </button>
+                </div>`;
+            }).join('')}
+          </div>
+          <svg class="ams-ptfe-svg" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true">
+            ${paths}
+            <line x1="${hubX}" y1="24" x2="${hubX}" y2="46" stroke="${outStroke}" stroke-width="${outWidth}"/>
+            <rect x="${hubX - 18}" y="13" width="36" height="14" rx="5" fill="var(--card)" stroke="rgba(148,163,184,0.65)" stroke-width="1.5"/>
+          </svg>
+        </div>`;
+    }
+
     function renderBoxesHtml(printer) {
+      if (!isSectionEnabled('qidi_box')) return '';
       const boxes = printer.boxes;
       if (!boxes || boxes.length === 0) return '';
       const canPick = !!appConfig.spoolman_enabled;
+      const style = appConfig.spool_style || 'ring';
+      const isCompact = style === 'compact';
       const presets = [
         { label: 'OFF', val: 0 },
         { label: '45°C', val: 45 },
@@ -1145,19 +1879,20 @@
               ${box.drying ? `<strong style="color:var(--warning)">HEATING</strong>` : ''}
             </div>
           </div>
+          ${style === 'ams' ? renderAmsBoxSlots(printer, box, canPick) : `
           <div class="slots-grid">
             ${(box.slots || []).map(s => `
-              <button type="button" class="slot-card ${s.loaded ? 'loaded' : ''} ${!s.inserted ? 'empty' : ''} ${canPick ? '' : 'readonly'}"
+              <button type="button" class="slot-card ${s.loaded ? 'loaded' : ''} ${!s.inserted ? 'empty' : ''} ${canPick ? '' : 'readonly'} ${isCompact ? 'style-compact' : ''}"
                 ${canPick ? `data-slot-picker="1" data-printer-id="${escapeHtml(printer.id)}" data-printer-name="${escapeHtml(printer.name)}" data-slot-global="${s.global_index}" data-slot-num="${s.index}"` : ''}
                 title="${canPick ? `Click to assign Spoolman spool to Slot ${s.index}` : `Slot ${s.index}`}">
                 <span class="slot-sub">Slot ${s.index}${s.loaded ? ' • Active' : ''}</span>
-                ${spoolSvg(s.color)}
+                ${spoolVisualHtml(s)}
                 <span class="slot-mat">${s.inserted ? escapeHtml(s.material) : 'Empty'}</span>
-                <span class="slot-sub">${s.spool_name ? escapeHtml(s.spool_name) : (s.inserted ? escapeHtml(s.vendor || s.color) : (canPick ? 'Click to link' : '—'))}</span>
+                ${isCompact ? '' : `<span class="slot-sub">${s.spool_name ? escapeHtml(s.spool_name) : (s.inserted ? escapeHtml(s.vendor || s.color) : (canPick ? 'Click to link' : '—'))}</span>`}
                 ${s.remaining_weight != null ? `<span class="slot-weight">${s.remaining_weight} g</span>` : ''}
               </button>
             `).join('')}
-          </div>
+          </div>`}
           ${box.index === 1 ? `
             <div class="box-temp-bar">
               <span style="color:var(--muted)">Box Heater:</span>
@@ -1174,8 +1909,7 @@
     }
 
     function renderControlsHtml(p) {
-      if (!p.online) return '';
-      const lightLabel = p.caselight ? 'Chamber Light: ON' : 'Chamber Light: OFF';
+      if (!p.online || !isSectionEnabled('light_fans')) return '';
       const fansHtml = (p.fans || []).map(f => `
         <div class="fan-tile">
           <div class="fan-top">
@@ -1191,14 +1925,11 @@
         </div>
       `).join('');
 
+      if (!fansHtml) return '';
       return `
         <div class="controls-box">
           <div class="controls-head">
-            <span class="controls-title">Light &amp; Fans</span>
-            <button type="button" class="btn ${p.caselight ? 'btn-light-on' : ''}"
-              data-light-toggle="1" data-printer-id="${escapeHtml(p.id)}" data-light-next="${p.caselight ? '0' : '1'}">
-              ${lightLabel}
-            </button>
+            <span class="controls-title">Fans</span>
           </div>
           <div class="fans-grid">${fansHtml}</div>
         </div>
@@ -1218,8 +1949,20 @@
 
     function syncCameraBox(card, printer) {
       const box = card.querySelector('.camera-box');
+      const split = card.querySelector('.card-body-split');
+      const camSectionOn = isSectionEnabled('cameras');
+      box.hidden = !camSectionOn;
+      if (split) split.classList.toggle('has-cam', camSectionOn);
+      if (!camSectionOn) {
+        if (box.querySelector('iframe') || box.querySelector('img')) {
+          box.innerHTML = '';
+        }
+        return;
+      }
+
+      const showThisCam = isPrinterCameraVisible(printer.id);
       const hasStream = !!(box.querySelector('iframe') || box.querySelector('img'));
-      if (camerasVisible && !hasStream) {
+      if (showThisCam && !hasStream) {
         if (appConfig.camera_mode === 'go2rtc') {
           const go2rtcBase = getGo2rtcBaseUrl();
           box.innerHTML = `<iframe src="${escapeHtml(go2rtcBase)}/stream.html?src=${encodeURIComponent(printer.go2rtc_stream)}&mode=webrtc,mse,mjpeg" allow="autoplay"></iframe>`;
@@ -1236,9 +1979,9 @@
           box.innerHTML = '';
           box.appendChild(img);
         }
-      } else if (!camerasVisible && hasStream) {
+      } else if (!showThisCam && (hasStream || !box.innerHTML.trim())) {
         const modeHint = appConfig.camera_mode === 'go2rtc' ? 'via go2rtc' : 'directly from printer';
-        box.innerHTML = `<div class="camera-placeholder">Live camera paused (saves bandwidth &amp; printer CPU).<br/>Click <strong>Show Live Cameras</strong> above to stream ${modeHint}.</div>`;
+        box.innerHTML = `<div class="camera-placeholder">Live camera paused (saves bandwidth &amp; printer CPU).<br/>Click <strong>Cam: OFF</strong> in the header to stream ${modeHint}.</div>`;
       }
     }
 
@@ -1313,27 +2056,37 @@
                 <h2 class="p-name"></h2>
                 <button type="button" class="rename-btn p-rename" data-rename-printer="1" title="Rename printer" aria-label="Rename printer">✎</button>
               </div>
-              <span class="badge p-badge"></span>
-            </div>
-            <div class="camera-box">
-              <div class="camera-placeholder">Live camera paused (saves bandwidth &amp; printer CPU).<br/>Click <strong>Show Live Cameras</strong> above to stream ${modeHint}.</div>
-            </div>
-            <div class="progress-wrap">
-              <div class="progress-meta">
-                <span class="filename p-file"></span>
-                <strong class="p-pct"></strong>
-              </div>
-              <progress class="p-bar" value="0" max="100"></progress>
-              <div class="progress-meta">
-                <span class="p-elapsed"></span>
-                <span class="p-eta"></span>
+              <div class="card-header-right">
+                <button type="button" class="quick-chip p-cam-chip" data-cam-toggle="1" title="Toggle live camera for this printer">Cam: OFF</button>
+                <button type="button" class="quick-chip p-light-chip" data-light-toggle="1" title="Toggle chamber light">Light: OFF</button>
+                <span class="badge p-badge"></span>
               </div>
             </div>
-            <div class="temps-grid p-temps"></div>
-            <div class="p-boxes"></div>
-            <div class="spool-bar p-spool"></div>
-            <div class="p-controls"></div>
-            <div class="actions p-actions"></div>
+            <div class="card-body-split has-cam">
+              <div class="card-left-col">
+                <div class="camera-box">
+                  <div class="camera-placeholder">Live camera paused (saves bandwidth &amp; printer CPU).<br/>Click <strong>Cam: OFF</strong> in the header to stream ${modeHint}.</div>
+                </div>
+                <div class="progress-wrap">
+                  <div class="progress-meta">
+                    <span class="filename p-file"></span>
+                    <strong class="p-pct"></strong>
+                  </div>
+                  <progress class="p-bar" value="0" max="100"></progress>
+                  <div class="progress-meta">
+                    <span class="p-elapsed"></span>
+                    <span class="p-eta"></span>
+                  </div>
+                </div>
+                <div class="actions p-actions"></div>
+              </div>
+              <div class="card-main-col">
+                <div class="temps-grid p-temps"></div>
+                <div class="p-boxes"></div>
+                <div class="spool-bar p-spool"></div>
+                <div class="p-controls"></div>
+              </div>
+            </div>
           `;
           fleetEl.appendChild(card);
         }
@@ -1343,6 +2096,22 @@
         if (renameBtn) {
           renameBtn.dataset.printerId = p.id;
           renameBtn.dataset.printerName = p.name;
+        }
+        const camChip = card.querySelector('.p-cam-chip');
+        if (camChip) {
+          const camOn = isPrinterCameraVisible(p.id);
+          camChip.hidden = !isSectionEnabled('cameras');
+          camChip.dataset.printerId = p.id;
+          camChip.classList.toggle('cam-on', camOn);
+          camChip.textContent = camOn ? 'Cam: ON' : 'Cam: OFF';
+        }
+        const lightChip = card.querySelector('.p-light-chip');
+        if (lightChip) {
+          lightChip.dataset.printerId = p.id;
+          lightChip.dataset.lightNext = p.caselight ? '0' : '1';
+          lightChip.disabled = !p.online;
+          lightChip.classList.toggle('light-on', !!p.caselight);
+          lightChip.textContent = p.caselight ? 'Light: ON' : 'Light: OFF';
         }
         const badge = card.querySelector('.p-badge');
         badge.className = `badge p-badge ${stateClass}`;
@@ -1406,6 +2175,14 @@
       const boxTempBtn = e.target.closest('[data-box-temp]');
       if (boxTempBtn) {
         setBoxTemp(boxTempBtn.dataset.printerId, Number(boxTempBtn.dataset.boxTemp));
+        return;
+      }
+
+      const camBtn = e.target.closest('[data-cam-toggle]');
+      if (camBtn) {
+        const pid = camBtn.dataset.printerId;
+        perPrinterCamState[pid] = !isPrinterCameraVisible(pid);
+        refreshStatus();
         return;
       }
 
@@ -1583,6 +2360,16 @@
         document.getElementById('set-go2rtc-port').value = data.go2rtc_public_port || 1984;
         document.getElementById('set-spoolman-url').value = data.spoolman_url || '';
         document.getElementById('set-spoolman-public-url').value = data.spoolman_public_url || '';
+        document.getElementById('set-ui-layout').value = data.ui_layout || 'grid';
+        document.getElementById('set-spool-style').value = data.spool_style || 'ring';
+        const sec = data.sections || {};
+        document.getElementById('sec-cameras').checked = sec.cameras !== false;
+        document.getElementById('sec-qidi-box').checked = sec.qidi_box !== false;
+        document.getElementById('sec-light-fans').checked = sec.light_fans !== false;
+        document.getElementById('sec-recent-prints').checked = sec.recent_prints !== false;
+        document.getElementById('sec-system').checked = sec.system_monitoring !== false;
+        document.getElementById('sec-temps').checked = sec.temperature_charts !== false;
+        document.getElementById('sec-timelapses').checked = sec.timelapses !== false;
         document.getElementById('set-tl-enabled').checked = !!data.timelapse_enabled;
         document.getElementById('set-tl-delete').checked = !!data.timelapse_delete_source;
         const printers = data.printers || [];
@@ -1625,6 +2412,17 @@
         go2rtc_public_port: Number(document.getElementById('set-go2rtc-port').value) || 1984,
         spoolman_url: document.getElementById('set-spoolman-url').value.trim(),
         spoolman_public_url: document.getElementById('set-spoolman-public-url').value.trim(),
+        ui_layout: document.getElementById('set-ui-layout').value,
+        spool_style: document.getElementById('set-spool-style').value,
+        sections: {
+          cameras: document.getElementById('sec-cameras').checked,
+          qidi_box: document.getElementById('sec-qidi-box').checked,
+          light_fans: document.getElementById('sec-light-fans').checked,
+          recent_prints: document.getElementById('sec-recent-prints').checked,
+          system_monitoring: document.getElementById('sec-system').checked,
+          temperature_charts: document.getElementById('sec-temps').checked,
+          timelapses: document.getElementById('sec-timelapses').checked,
+        },
         timelapse_enabled: document.getElementById('set-tl-enabled').checked,
         timelapse_delete_source: document.getElementById('set-tl-delete').checked,
         printers,
@@ -1650,6 +2448,58 @@
       }
     });
 
+    const importFileInput = document.getElementById('config-import-file');
+    document.getElementById('btn-config-import').addEventListener('click', () => importFileInput.click());
+    importFileInput.addEventListener('change', async () => {
+      const file = importFileInput.files && importFileInput.files[0];
+      importFileInput.value = '';
+      if (!file) return;
+      settingsError.hidden = true;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const body = {
+          settings: parsed.settings || {},
+          printers: Array.isArray(parsed.printers) ? parsed.printers : [],
+          print_catalog: parsed.print_catalog || undefined,
+        };
+        const res = await apiPost('/api/config/import', body);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        settingsDialog.close();
+        showToast(`Imported backup (${data.printers_count} printer(s)). Previous config backed up.`);
+        await Promise.all([refreshStatus(), refreshTelemetry(), refreshTimelapses()]);
+      } catch (err) {
+        settingsError.textContent = `Import failed: ${err.message}`;
+        settingsError.hidden = false;
+      }
+    });
+
+    function applyUiConfig() {
+      const isWide = (appConfig.ui_layout || 'grid') === 'vertical';
+      const container = document.querySelector('.container');
+      if (container) container.classList.toggle('layout-wide', isWide);
+      document.getElementById('fleet').classList.toggle('layout-vertical', isWide);
+
+      const camGlobalBtn = document.getElementById('btn-toggle-cams');
+      if (camGlobalBtn) {
+        camGlobalBtn.hidden = !isSectionEnabled('cameras');
+        const tr = window.fleetI18n ? window.fleetI18n.t : (_k, f) => f;
+        camGlobalBtn.textContent = camerasVisible
+          ? tr('nav.all_cams_on', 'All Cameras: ON')
+          : tr('nav.all_cams_off', 'All Cameras: OFF');
+      }
+
+      document.getElementById('recent-prints-section').hidden = !isSectionEnabled('recent_prints');
+      document.getElementById('system-section').hidden = !isSectionEnabled('system_monitoring');
+      document.getElementById('temp-charts-section').hidden = !isSectionEnabled('temperature_charts');
+      document.getElementById('timelapse-section').hidden = !appConfig.timelapse_enabled || !isSectionEnabled('timelapses');
+
+      const footerVer = document.getElementById('footer-version');
+      if (footerVer) {
+        footerVer.textContent = `${appConfig.app_title || 'QIDI Fleet Control'} v${appConfig.app_version || '0.2.0'}`;
+      }
+    }
+
     async function refreshStatus() {
       try {
         const res = await fetch('/api/status');
@@ -1668,13 +2518,13 @@
         }
 
         const go2rtcLink = document.getElementById('link-go2rtc');
-        go2rtcLink.hidden = appConfig.camera_mode !== 'go2rtc';
+        go2rtcLink.hidden = appConfig.camera_mode !== 'go2rtc' || !isSectionEnabled('cameras');
         if (appConfig.camera_mode === 'go2rtc') {
           go2rtcLink.href = `${getGo2rtcBaseUrl()}/`;
         }
 
-        document.getElementById('timelapse-section').hidden = !appConfig.timelapse_enabled;
-
+        applyUiConfig();
+        (data.printers || []).forEach(p => { lastPrintersMap[p.id] = p; });
         renderFleet(data.printers || []);
         document.getElementById('last-updated').textContent = `Updated ${new Date().toLocaleTimeString()} • Auto-refresh every 5s`;
       } catch (err) {
@@ -1801,9 +2651,10 @@
     });
     btnNettestRun.addEventListener('click', runConnectionTest);
 
-    document.getElementById('btn-toggle-cams').addEventListener('click', (e) => {
+    document.getElementById('btn-toggle-cams').addEventListener('click', () => {
       camerasVisible = !camerasVisible;
-      e.target.textContent = camerasVisible ? 'Hide Live Cameras' : 'Show Live Cameras';
+      Object.keys(perPrinterCamState).forEach(k => delete perPrinterCamState[k]);
+      applyUiConfig();
       refreshStatus();
     });
 
@@ -2099,10 +2950,276 @@
     window.addEventListener('klipper-theme-change', () => {
       if (lastTelemetry) renderTelemetry(lastTelemetry);
     });
+    window.addEventListener('fleet-lang-change', () => {
+      applyUiConfig();
+      renderPrintsTable();
+    });
+
+    // ---- Recent Prints & Catalog ----
+    let printsData = [];
+    let printsAvailableTags = ['PROD', 'TEST', 'CAL', 'WORK', 'FUN'];
+    let printsTagFilter = 'all';
+    let printsPinFavorites = true;
+    const thumbDialog = document.getElementById('thumb-dialog');
+
+    function formatDateShort(ts) {
+      if (!ts) return '—';
+      const d = new Date(ts * 1000);
+      return d.toLocaleDateString([], { year: 'numeric', month: '2-digit', day: '2-digit' }) + ' ' +
+             d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderPrintsTable() {
+      const tbody = document.getElementById('prints-tbody');
+      const countEl = document.getElementById('prints-count');
+      const q = (document.getElementById('prints-search').value || '').trim().toLowerCase();
+      const printerF = document.getElementById('prints-printer-filter').value || 'all';
+      const sortBy = document.getElementById('prints-sort').value || 'date_desc';
+
+      let list = printsData.filter(item => {
+        if (printerF !== 'all' && item.printer_id !== printerF) return false;
+        if (printsTagFilter === 'untagged' && item.tag) return false;
+        if (printsTagFilter !== 'all' && printsTagFilter !== 'untagged' && item.tag !== printsTagFilter) return false;
+        if (q && !item.display_name.toLowerCase().includes(q) && !item.filename.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (printsPinFavorites && a.favorite !== b.favorite) {
+          return a.favorite ? -1 : 1;
+        }
+        if (sortBy === 'date_asc') return (a.start_time || 0) - (b.start_time || 0);
+        if (sortBy === 'dur_desc') return (b.print_duration || 0) - (a.print_duration || 0);
+        if (sortBy === 'name_asc') return a.display_name.localeCompare(b.display_name);
+        return (b.start_time || 0) - (a.start_time || 0);
+      });
+
+      if (countEl) countEl.textContent = String(printsData.length);
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:1rem">No matching prints found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(item => {
+        const tagClass = item.tag ? `tag-${escapeHtml(item.tag)}` : '';
+        const thumbHtml = item.thumb_url
+          ? `<button type="button" class="print-thumb-btn" data-thumb-url="${escapeHtml(item.thumb_url)}" data-thumb-name="${escapeHtml(item.display_name)}" title="Click to enlarge">
+               <img src="${escapeHtml(item.thumb_url)}" alt="" loading="lazy" />
+             </button>`
+          : `<span class="print-thumb-btn" style="cursor:default;color:var(--muted);font-size:0.7rem">—</span>`;
+
+        const tagOptions = `<option value="">—</option>` + printsAvailableTags.map(t =>
+          `<option value="${escapeHtml(t)}" ${item.tag === t ? 'selected' : ''}>${escapeHtml(t)}</option>`
+        ).join('');
+
+        const reprintTitle = !item.exists
+          ? 'File no longer exists on printer'
+          : (!item.can_reprint ? `Printer is ${item.printer_state}` : `Reprint on ${item.printer_name}`);
+
+        return `
+          <tr class="${item.favorite ? 'is-fav' : ''}">
+            <td>
+              <button type="button" class="fav-btn ${item.favorite ? 'on' : ''}"
+                data-fav-toggle="1" data-filename="${escapeHtml(item.filename)}" data-fav-next="${item.favorite ? '0' : '1'}"
+                title="${item.favorite ? 'Remove from favorites' : 'Mark as favorite'}">${item.favorite ? '★' : '☆'}</button>
+            </td>
+            <td>${thumbHtml}</td>
+            <td class="print-name-cell">
+              <span class="print-name-main" title="${escapeHtml(item.filename)}">${escapeHtml(item.display_name)}</span>
+              <span class="print-name-sub">
+                <span>${escapeHtml(item.printer_name)}</span>
+                <span class="st-dot ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
+                ${item.run_count > 1 ? `<span>×${item.run_count}</span>` : ''}
+                ${item.filament_weight_g != null ? `<span>${item.filament_weight_g} g</span>` : ''}
+              </span>
+            </td>
+            <td>
+              <select class="tag-select ${tagClass}" data-tag-select="1" data-filename="${escapeHtml(item.filename)}" aria-label="Tag for ${escapeHtml(item.display_name)}">
+                ${tagOptions}
+              </select>
+            </td>
+            <td style="white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)">${escapeHtml(formatDateShort(item.start_time))}</td>
+            <td style="white-space:nowrap;font-variant-numeric:tabular-nums">${formatDuration(item.print_duration)}</td>
+            <td>
+              <button type="button" class="btn btn-primary" style="padding:0.28rem 0.6rem;font-size:0.76rem"
+                ${item.can_reprint ? '' : 'disabled'}
+                data-reprint-btn="1" data-printer-id="${escapeHtml(item.printer_id)}" data-printer-name="${escapeHtml(item.printer_name)}" data-filename="${escapeHtml(item.filename)}"
+                title="${escapeHtml(reprintTitle)}">${escapeHtml(window.fleetI18n ? window.fleetI18n.t('prints.reprint', 'Reprint') : 'Reprint')}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function refreshPrintsHistory() {
+      try {
+        const res = await fetch('/api/prints/history?limit=80');
+        if (!res.ok) return;
+        const data = await res.json();
+        printsData = data.items || [];
+        if (Array.isArray(data.tags) && data.tags.length) printsAvailableTags = data.tags;
+
+        const pSel = document.getElementById('prints-printer-filter');
+        const prev = pSel.value;
+        const pOpts = `<option value="all">All Printers</option>` + (data.printers || []).map(p =>
+          `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`
+        ).join('');
+        pSel.innerHTML = pOpts;
+        if (prev && [...pSel.options].some(o => o.value === prev)) pSel.value = prev;
+
+        renderPrintsTable();
+      } catch {
+        // ignore transient errors
+      }
+    }
+
+    async function updatePrintMeta(filename, patch) {
+      try {
+        const res = await apiPost('/api/prints/meta', { filename, ...patch });
+        if (!res.ok) throw new Error(await res.text());
+        const updated = await res.json();
+        printsData.forEach(item => {
+          if (item.filename === filename) {
+            item.tag = updated.tag || '';
+            item.favorite = !!updated.favorite;
+          }
+        });
+        renderPrintsTable();
+      } catch (err) {
+        alert(`Failed to save tag/favorite: ${err.message}`);
+      }
+    }
+
+    async function startReprint(printerId, filename) {
+      try {
+        const res = await apiPost(`/api/printer/${encodeURIComponent(printerId)}/reprint`, { filename });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        showToast(`Started print: ${filename}`);
+        await Promise.all([refreshStatus(), refreshPrintsHistory()]);
+      } catch (err) {
+        alert(`Reprint failed: ${err.message}`);
+      }
+    }
+
+    document.getElementById('prints-search').addEventListener('input', renderPrintsTable);
+    document.getElementById('prints-printer-filter').addEventListener('change', renderPrintsTable);
+    document.getElementById('prints-sort').addEventListener('change', renderPrintsTable);
+    document.getElementById('btn-refresh-prints').addEventListener('click', refreshPrintsHistory);
+    document.getElementById('btn-pin-favs').addEventListener('click', (e) => {
+      printsPinFavorites = !printsPinFavorites;
+      e.target.classList.toggle('active', printsPinFavorites);
+      renderPrintsTable();
+    });
+    document.getElementById('prints-tag-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tag-filter]');
+      if (!btn) return;
+      document.querySelectorAll('#prints-tag-filters [data-tag-filter]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      printsTagFilter = btn.dataset.tagFilter;
+      renderPrintsTable();
+    });
+    const reprintDialog = document.getElementById('reprint-dialog');
+    const reprintTitle = document.getElementById('reprint-title');
+    const reprintSub = document.getElementById('reprint-sub');
+    const reprintPreflight = document.getElementById('reprint-preflight');
+    const btnReprintConfirm = document.getElementById('btn-reprint-confirm');
+    let pendingReprint = null;
+
+    document.getElementById('btn-reprint-cancel').addEventListener('click', () => {
+      pendingReprint = null;
+      reprintDialog.close();
+    });
+    btnReprintConfirm.addEventListener('click', async () => {
+      if (!pendingReprint) return;
+      const target = pendingReprint;
+      pendingReprint = null;
+      reprintDialog.close();
+      await startReprint(target.printerId, target.filename);
+    });
+
+    function openReprintModal(item) {
+      pendingReprint = { printerId: item.printer_id, filename: item.filename };
+      reprintTitle.textContent = `Reprint on ${item.printer_name}`;
+      reprintSub.textContent = item.display_name;
+
+      const printer = lastPrintersMap[item.printer_id];
+      const allSlots = {};
+      if (printer && Array.isArray(printer.boxes)) {
+        printer.boxes.forEach(b => (b.slots || []).forEach(s => { allSlots[s.global_index] = s; }));
+      }
+
+      const reqs = item.required_slots || [];
+      let hasDanger = false;
+      if (reqs.length === 0) {
+        reprintPreflight.innerHTML = `<div class="preflight-row"><span>No filament metadata in G-code — verify loaded spool manually.</span><span class="badge">CHECK</span></div>`;
+      } else {
+        reprintPreflight.innerHTML = reqs.map(r => {
+          const swatch = r.color ? `<span class="spool-swatch" style="display:inline-block;vertical-align:middle;margin-right:0.35rem;background:${safeCssColor(r.color)}"></span>` : '';
+          if (r.slot_index == null || !allSlots[r.slot_index]) {
+            return `<div class="preflight-row"><span>G-code expects ${swatch}<strong>${escapeHtml(r.material || 'Filament')}</strong>${r.slot_num ? ` (Slot ${r.slot_num})` : ''}</span><span class="badge">VERIFY</span></div>`;
+          }
+          const cur = allSlots[r.slot_index];
+          const curSwatch = cur.color ? `<span class="spool-swatch" style="display:inline-block;vertical-align:middle;margin-right:0.35rem;background:${safeCssColor(cur.color)}"></span>` : '';
+          if (!cur.inserted) {
+            hasDanger = true;
+            return `<div class="preflight-row danger"><span><strong>Slot ${r.slot_num}:</strong> G-code expects ${swatch}<strong>${escapeHtml(r.material || 'Filament')}</strong>, but slot is <strong>EMPTY</strong>!</span><span class="badge offline">EMPTY</span></div>`;
+          }
+          const reqMat = (r.material || '').toUpperCase();
+          const curMat = (cur.material || '').toUpperCase();
+          const matMatch = !reqMat || !curMat || curMat.includes(reqMat) || reqMat.includes(curMat);
+          if (!matMatch) {
+            hasDanger = true;
+            return `<div class="preflight-row danger"><span><strong>Slot ${r.slot_num}:</strong> G-code expects ${swatch}<strong>${escapeHtml(r.material)}</strong>, but QIDI Box has ${curSwatch}<strong>${escapeHtml(cur.material)}</strong>!</span><span class="badge offline">MISMATCH</span></div>`;
+          }
+          const colorDiff = r.color && cur.color && r.color.toLowerCase() !== cur.color.toLowerCase();
+          if (colorDiff) {
+            return `<div class="preflight-row warn"><span><strong>Slot ${r.slot_num}:</strong> ${escapeHtml(cur.material)} matches, color changed (${swatch}&rarr; ${curSwatch})</span><span class="badge paused">COLOR</span></div>`;
+          }
+          return `<div class="preflight-row ok"><span><strong>Slot ${r.slot_num}:</strong> ${curSwatch}<strong>${escapeHtml(cur.material)}</strong> matches G-code</span><span class="badge printing">MATCH</span></div>`;
+        }).join('');
+      }
+
+      btnReprintConfirm.className = hasDanger ? 'btn btn-danger' : 'btn btn-primary';
+      btnReprintConfirm.textContent = hasDanger ? 'Start Anyway' : 'Start Print';
+      reprintDialog.showModal();
+    }
+
+    document.getElementById('prints-tbody').addEventListener('click', (e) => {
+      const favBtn = e.target.closest('[data-fav-toggle]');
+      if (favBtn) {
+        updatePrintMeta(favBtn.dataset.filename, { favorite: favBtn.dataset.favNext === '1' });
+        return;
+      }
+      const thumbBtn = e.target.closest('[data-thumb-url]');
+      if (thumbBtn) {
+        document.getElementById('thumb-dialog-title').textContent = thumbBtn.dataset.thumbName || 'Preview';
+        document.getElementById('thumb-dialog-img').src = thumbBtn.dataset.thumbUrl;
+        thumbDialog.showModal();
+        return;
+      }
+      const repBtn = e.target.closest('[data-reprint-btn]');
+      if (repBtn) {
+        const pid = repBtn.dataset.printerId;
+        const fname = repBtn.dataset.filename;
+        const item = printsData.find(x => x.printer_id === pid && x.filename === fname);
+        if (item) openReprintModal(item);
+      }
+    });
+    document.getElementById('prints-tbody').addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-tag-select]');
+      if (sel) {
+        updatePrintMeta(sel.dataset.filename, { tag: sel.value });
+      }
+    });
+    document.getElementById('recent-prints-details').addEventListener('toggle', (e) => {
+      if (e.target.open && printsData.length === 0) refreshPrintsHistory();
+    });
 
     refreshStatus();
     refreshTelemetry();
     refreshTimelapses();
+    refreshPrintsHistory();
     setInterval(refreshStatus, 5000);
     setInterval(refreshTelemetry, 10000);
   </script>

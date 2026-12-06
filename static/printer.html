@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark light" />
   <title>Printer Calibration &amp; Motion</title>
   <script src="/static/themes.js?v=1"></script>
+  <script src="/static/i18n.js?v=1"></script>
   <style>
     :root {
       color-scheme: dark light;
@@ -305,7 +306,7 @@
   <div class="container">
     <header>
       <div class="title-row">
-        <a class="btn" href="/">&larr; Fleet</a>
+        <a class="btn" href="/" data-i18n="cal.back_fleet">&larr; Fleet</a>
         <h1 id="printer-title">Loading printer...</h1>
         <span id="printer-badge" class="badge standby">...</span>
       </div>
@@ -313,15 +314,14 @@
         <button id="btn-refresh" type="button" class="btn">Refresh</button>
         <a id="btn-ssh" class="btn" href="#">SSH</a>
         <a id="btn-fluidd" class="btn" href="#" target="_blank" rel="noopener">Open Fluidd &rarr;</a>
-        <select id="theme-select" class="btn theme-select" aria-label="Select UI theme"></select>
       </div>
     </header>
 
     <nav class="tabs" aria-label="Calibration sections">
-      <button type="button" class="btn tab-btn active" data-tab="motion">Motion &amp; Homing</button>
-      <button type="button" class="btn tab-btn" data-tab="bedmesh">Bed Mesh (3D)</button>
+      <button type="button" class="btn tab-btn active" data-tab="motion" data-i18n="cal.tab_motion">Motion &amp; Homing</button>
+      <button type="button" class="btn tab-btn" data-tab="bedmesh" data-i18n="cal.tab_bedmesh">Bed Mesh (3D)</button>
       <button type="button" class="btn tab-btn" data-tab="shaketune" id="tab-btn-shaketune">
-        <span>Shake&amp;Tune</span>
+        <span data-i18n="cal.tab_shaketune">Shake&amp;Tune</span>
         <span id="st-tab-badge" class="badge muted-badge" hidden>Not Installed</span>
       </button>
     </nav>

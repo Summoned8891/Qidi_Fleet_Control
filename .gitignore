@@ -6,6 +6,8 @@ config/
 
 # Runtime data & backups
 data/
+*.bak
+qidi-fleet-backup*.json
 
 # Python
 .venv/

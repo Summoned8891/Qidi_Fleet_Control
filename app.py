@@ -18,6 +18,23 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 BASE_DIR = Path(__file__).resolve().parent
+VERSION_FILE = BASE_DIR / "VERSION"
+APP_VERSION = VERSION_FILE.read_text(encoding="utf-8").strip() if VERSION_FILE.is_file() else "0.2.0"
+CONFIG_SCHEMA_VERSION = 1
+
+DEFAULT_SECTIONS: dict[str, bool] = {
+    "cameras": True,
+    "qidi_box": True,
+    "light_fans": True,
+    "recent_prints": True,
+    "system_monitoring": True,
+    "temperature_charts": True,
+    "timelapses": True,
+}
+ALLOWED_UI_LAYOUTS = ("grid", "vertical")
+ALLOWED_SPOOL_STYLES = ("ring", "ams", "cylinder", "bar", "compact")
+ALLOWED_PRINT_TAGS = ("PROD", "TEST", "CAL", "WORK", "FUN")
+ALLOWED_THUMB_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 
 
 def _load_dotenv_file(env_path: Path) -> None:
@@ -63,10 +80,29 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
+def _safe_float(val: Any, default: float = 0.0) -> float:
+    try:
+        if val is None:
+            return default
+        return float(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_int(val: Any, default: int = 0) -> int:
+    try:
+        if val is None:
+            return default
+        return int(val)
+    except (TypeError, ValueError):
+        return default
+
+
 # Config directory (mounted as ./config:/app/config in Docker so no single-file bind-mount issues occur)
 CONFIG_DIR = Path(os.getenv("CONFIG_DIR", str(BASE_DIR / "config")))
 PRINTERS_FILE = CONFIG_DIR / "printers.json"
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
+PRINT_CATALOG_FILE = CONFIG_DIR / "print_catalog.json"
 GO2RTC_CONFIG_FILE = CONFIG_DIR / "go2rtc" / "go2rtc.yaml"
 
 # Polling & storage defaults
@@ -127,7 +163,14 @@ def _default_settings() -> dict[str, Any]:
     cam_mode = os.getenv("CAMERA_MODE", "direct").strip().lower()
     if cam_mode not in ("go2rtc", "direct"):
         cam_mode = "direct"
+    ui_layout = os.getenv("UI_LAYOUT", "grid").strip().lower()
+    if ui_layout not in ALLOWED_UI_LAYOUTS:
+        ui_layout = "grid"
+    spool_style = os.getenv("SPOOL_STYLE", "ring").strip().lower()
+    if spool_style not in ALLOWED_SPOOL_STYLES:
+        spool_style = "ring"
     return {
+        "schema_version": CONFIG_SCHEMA_VERSION,
         "app_title": os.getenv("APP_TITLE", "QIDI Fleet Control").strip() or "QIDI Fleet Control",
         "host_label": os.getenv("HOST_LABEL", "Fleet Host").strip() or "Fleet Host",
         "camera_mode": cam_mode,
@@ -138,7 +181,30 @@ def _default_settings() -> dict[str, Any]:
         "spoolman_public_url": os.getenv("SPOOLMAN_PUBLIC_URL", "").strip().rstrip("/"),
         "timelapse_enabled": os.getenv("TIMELAPSE_ENABLED", "true").strip().lower() == "true",
         "timelapse_delete_source": os.getenv("TIMELAPSE_DELETE_SOURCE", "false").strip().lower() == "true",
+        "ui_layout": ui_layout,
+        "spool_style": spool_style,
+        "sections": dict(DEFAULT_SECTIONS),
     }
+
+
+def _backup_file_once(path: Path, suffix: str) -> None:
+    try:
+        if not path.is_file():
+            return
+        bak = path.with_name(f"{path.name}.{suffix}.bak")
+        if not bak.exists():
+            bak.write_bytes(path.read_bytes())
+    except Exception:
+        pass
+
+
+def _normalize_sections(raw: Any) -> dict[str, bool]:
+    out = dict(DEFAULT_SECTIONS)
+    if isinstance(raw, dict):
+        for key in out:
+            if key in raw:
+                out[key] = bool(raw[key])
+    return out
 
 
 def load_settings() -> dict[str, Any]:
@@ -147,13 +213,28 @@ def load_settings() -> dict[str, Any]:
         try:
             saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
             if isinstance(saved, dict):
+                old_ver = _safe_int(saved.get("schema_version"), 0)
                 for key in cfg:
-                    if key in saved and saved[key] is not None:
+                    if key == "sections":
+                        cfg["sections"] = _normalize_sections(saved.get("sections"))
+                    elif key in saved and saved[key] is not None:
                         cfg[key] = saved[key]
+                cfg["schema_version"] = CONFIG_SCHEMA_VERSION
+                if old_ver < CONFIG_SCHEMA_VERSION:
+                    _backup_file_once(SETTINGS_FILE, f"v{old_ver}")
+                    try:
+                        SETTINGS_FILE.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+                    except Exception:
+                        pass
         except Exception as exc:
             print(f"[WARN] Failed to read {SETTINGS_FILE}: {exc}")
     if cfg["camera_mode"] not in ("go2rtc", "direct"):
         cfg["camera_mode"] = "direct"
+    if cfg["ui_layout"] not in ALLOWED_UI_LAYOUTS:
+        cfg["ui_layout"] = "grid"
+    if cfg["spool_style"] not in ALLOWED_SPOOL_STYLES:
+        cfg["spool_style"] = "ring"
+    cfg["sections"] = _normalize_sections(cfg.get("sections"))
     cfg["spoolman_url"] = str(cfg["spoolman_url"] or "").strip().rstrip("/")
     cfg["spoolman_public_url"] = str(cfg["spoolman_public_url"] or "").strip().rstrip("/")
     cfg["go2rtc_public_url"] = str(cfg["go2rtc_public_url"] or "").strip().rstrip("/")
@@ -205,6 +286,7 @@ def load_printers() -> dict[str, dict[str, Any]]:
         if cfg_path.is_file():
             try:
                 raw = json.loads(cfg_path.read_text(encoding="utf-8"))
+                old_ver = _safe_int(raw.get("schema_version"), 0) if isinstance(raw, dict) else 0
                 items = raw.get("printers") if isinstance(raw, dict) else raw
                 if isinstance(items, list):
                     for idx, item in enumerate(items, start=1):
@@ -212,6 +294,20 @@ def load_printers() -> dict[str, dict[str, Any]]:
                             norm = _normalize_printer(item, idx)
                             if norm:
                                 printers[norm["id"]] = norm
+                    if cfg_path == PRINTERS_FILE and old_ver < CONFIG_SCHEMA_VERSION:
+                        _backup_file_once(PRINTERS_FILE, f"v{old_ver}")
+                        try:
+                            PRINTERS_FILE.write_text(
+                                json.dumps(
+                                    {"schema_version": CONFIG_SCHEMA_VERSION, "printers": list(printers.values())},
+                                    ensure_ascii=False,
+                                    indent=2,
+                                )
+                                + "\n",
+                                encoding="utf-8",
+                            )
+                        except Exception:
+                            pass
                     return printers
             except Exception as exc:
                 print(f"[WARN] Failed to parse {cfg_path}: {exc}")
@@ -244,8 +340,44 @@ SETTINGS: dict[str, Any] = load_settings()
 PRINTERS: dict[str, dict[str, Any]] = load_printers()
 
 
+def load_print_catalog() -> dict[str, dict[str, Any]]:
+    if not PRINT_CATALOG_FILE.is_file():
+        return {}
+    try:
+        raw = json.loads(PRINT_CATALOG_FILE.read_text(encoding="utf-8"))
+        items = raw.get("items") if isinstance(raw, dict) else raw
+        if not isinstance(items, dict):
+            return {}
+        out: dict[str, dict[str, Any]] = {}
+        for fname, entry in items.items():
+            if not isinstance(fname, str) or not isinstance(entry, dict):
+                continue
+            tag = str(entry.get("tag") or "").upper()
+            if tag not in ALLOWED_PRINT_TAGS:
+                tag = ""
+            fav = bool(entry.get("favorite", False))
+            if tag or fav:
+                out[fname] = {"tag": tag, "favorite": fav}
+        return out
+    except Exception:
+        return {}
+
+
+def save_print_catalog() -> None:
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    PRINT_CATALOG_FILE.write_text(
+        json.dumps({"schema_version": CONFIG_SCHEMA_VERSION, "items": PRINT_CATALOG}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+PRINT_CATALOG: dict[str, dict[str, Any]] = load_print_catalog()
+
+
 def _public_config() -> dict[str, Any]:
     return {
+        "app_version": APP_VERSION,
+        "schema_version": CONFIG_SCHEMA_VERSION,
         "app_title": SETTINGS["app_title"],
         "host_label": SETTINGS["host_label"],
         "camera_mode": SETTINGS["camera_mode"],
@@ -257,6 +389,9 @@ def _public_config() -> dict[str, Any]:
         "timelapse_enabled": bool(SETTINGS["timelapse_enabled"]),
         "timelapse_dir": str(TIMELAPSE_DIR),
         "timelapse_delete_source": bool(SETTINGS["timelapse_delete_source"]),
+        "ui_layout": SETTINGS["ui_layout"],
+        "spool_style": SETTINGS["spool_style"],
+        "sections": SETTINGS["sections"],
     }
 
 
@@ -334,7 +469,32 @@ class SettingsSavePayload(BaseModel):
     spoolman_public_url: str = Field(default="", max_length=255)
     timelapse_enabled: bool = True
     timelapse_delete_source: bool = False
+    ui_layout: str = Field(default="grid")
+    spool_style: str = Field(default="ring")
+    sections: dict[str, bool] | None = None
     printers: list[PrinterConfigItem] = Field(default_factory=list)
+
+
+class UiPrefsPayload(BaseModel):
+    ui_layout: str | None = None
+    spool_style: str | None = None
+    sections: dict[str, bool] | None = None
+
+
+class ConfigImportPayload(BaseModel):
+    settings: dict[str, Any] = Field(default_factory=dict)
+    printers: list[PrinterConfigItem] = Field(default_factory=list)
+    print_catalog: dict[str, Any] | None = None
+
+
+class PrintMetaPayload(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    tag: str | None = None
+    favorite: bool | None = None
+
+
+class ReprintPayload(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
 
 
 class PrinterTestPayload(BaseModel):
@@ -444,24 +604,6 @@ async def detect_shaketune(client: httpx.AsyncClient, printer: dict[str, Any]) -
         return {"installed": len(found) > 0, "macros": found}
     except Exception:
         return {"installed": False, "macros": []}
-
-
-def _safe_float(val: Any, default: float = 0.0) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(val: Any, default: int = 0) -> int:
-    try:
-        if val is None:
-            return default
-        return int(val)
-    except (TypeError, ValueError):
-        return default
 
 
 _LAST_SYNCED_SLOT: dict[str, tuple[str, int]] = {}
@@ -1131,8 +1273,8 @@ app = FastAPI(title=SETTINGS["app_title"], lifespan=lifespan)
 
 
 @app.middleware("http")
-async def csrf_protection_middleware(request: Request, call_next):
-    """Block cross-site form/fetch POSTs by requiring X-Fleet-Control header and matching Origin."""
+async def csrf_and_cache_middleware(request: Request, call_next):
+    """Block cross-site POSTs (CSRF) and prevent stale static UI cache after updates."""
     if request.method in ("POST", "PUT", "DELETE", "PATCH") and request.url.path.startswith("/api/"):
         if request.headers.get("x-fleet-control") != "1":
             return JSONResponse(
@@ -1149,7 +1291,14 @@ async def csrf_protection_middleware(request: Request, call_next):
                     status_code=403,
                     content={"detail": "Forbidden: cross-origin request rejected"},
                 )
-    return await call_next(request)
+    response = await call_next(request)
+    if request.method == "GET" and (
+        request.url.path == "/"
+        or request.url.path.startswith("/static/")
+        or request.url.path.startswith("/printer/")
+    ):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 
 
 @app.get("/api/settings")
@@ -1182,46 +1331,24 @@ async def api_test_printer(payload: PrinterTestPayload) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail=f"Could not reach Moonraker at {ip}:{payload.moonraker_port}: {exc}") from exc
 
 
-@app.post("/api/settings")
-async def api_save_settings(payload: SettingsSavePayload) -> dict[str, Any]:
-    cam_mode = payload.camera_mode.strip().lower()
-    if cam_mode not in ("go2rtc", "direct"):
-        raise HTTPException(status_code=400, detail="camera_mode must be 'go2rtc' or 'direct'")
-
-    new_printers: dict[str, dict[str, Any]] = {}
-    used_ids: set[str] = set()
-    for idx, item in enumerate(payload.printers, start=1):
-        norm = _normalize_printer(item.model_dump(), idx)
-        if not norm:
-            raise HTTPException(status_code=400, detail=f"Invalid IP/hostname for printer #{idx}")
-        pid = norm["id"]
-        if pid in used_ids:
-            pid = f"{pid}_{idx}"
-            norm["id"] = pid
-            norm["go2rtc_stream"] = pid
-        used_ids.add(pid)
-        new_printers[pid] = norm
-
-    new_settings = {
-        "app_title": payload.app_title.strip() or "QIDI Fleet Control",
-        "host_label": payload.host_label.strip() or "Fleet Host",
-        "camera_mode": cam_mode,
-        "go2rtc_public_port": payload.go2rtc_public_port,
-        "go2rtc_public_url": payload.go2rtc_public_url.strip().rstrip("/"),
-        "spoolman_url": payload.spoolman_url.strip().rstrip("/"),
-        "spoolman_public_port": payload.spoolman_public_port,
-        "spoolman_public_url": payload.spoolman_public_url.strip().rstrip("/"),
-        "timelapse_enabled": bool(payload.timelapse_enabled),
-        "timelapse_delete_source": bool(payload.timelapse_delete_source),
-    }
-
+async def _apply_and_persist_config(
+    new_settings: dict[str, Any], new_printers: dict[str, dict[str, Any]], backup_tag: str | None = None
+) -> dict[str, Any]:
+    if backup_tag:
+        _backup_file_once(PRINTERS_FILE, backup_tag)
+        _backup_file_once(SETTINGS_FILE, backup_tag)
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         PRINTERS_FILE.write_text(
-            json.dumps({"printers": list(new_printers.values())}, indent=2) + "\n",
+            json.dumps(
+                {"schema_version": CONFIG_SCHEMA_VERSION, "printers": list(new_printers.values())},
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
-        SETTINGS_FILE.write_text(json.dumps(new_settings, indent=2) + "\n", encoding="utf-8")
+        SETTINGS_FILE.write_text(json.dumps(new_settings, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to write config directory ({CONFIG_DIR}): {exc}") from exc
 
@@ -1239,6 +1366,183 @@ async def api_save_settings(payload: SettingsSavePayload) -> dict[str, Any]:
         "go2rtc_updated": go2rtc_updated,
         "config": _public_config(),
     }
+
+
+@app.post("/api/settings")
+async def api_save_settings(payload: SettingsSavePayload) -> dict[str, Any]:
+    cam_mode = payload.camera_mode.strip().lower()
+    if cam_mode not in ("go2rtc", "direct"):
+        raise HTTPException(status_code=400, detail="camera_mode must be 'go2rtc' or 'direct'")
+    ui_layout = payload.ui_layout.strip().lower()
+    if ui_layout not in ALLOWED_UI_LAYOUTS:
+        raise HTTPException(status_code=400, detail="ui_layout must be 'grid' or 'vertical'")
+    spool_style = payload.spool_style.strip().lower()
+    if spool_style not in ALLOWED_SPOOL_STYLES:
+        raise HTTPException(status_code=400, detail=f"spool_style must be one of {ALLOWED_SPOOL_STYLES}")
+
+    new_printers: dict[str, dict[str, Any]] = {}
+    used_ids: set[str] = set()
+    for idx, item in enumerate(payload.printers, start=1):
+        norm = _normalize_printer(item.model_dump(), idx)
+        if not norm:
+            raise HTTPException(status_code=400, detail=f"Invalid IP/hostname for printer #{idx}")
+        pid = norm["id"]
+        if pid in used_ids:
+            pid = f"{pid}_{idx}"
+            norm["id"] = pid
+            norm["go2rtc_stream"] = pid
+        used_ids.add(pid)
+        new_printers[pid] = norm
+
+    new_settings = {
+        "schema_version": CONFIG_SCHEMA_VERSION,
+        "app_title": payload.app_title.strip() or "QIDI Fleet Control",
+        "host_label": payload.host_label.strip() or "Fleet Host",
+        "camera_mode": cam_mode,
+        "go2rtc_public_port": payload.go2rtc_public_port,
+        "go2rtc_public_url": payload.go2rtc_public_url.strip().rstrip("/"),
+        "spoolman_url": payload.spoolman_url.strip().rstrip("/"),
+        "spoolman_public_port": payload.spoolman_public_port,
+        "spoolman_public_url": payload.spoolman_public_url.strip().rstrip("/"),
+        "timelapse_enabled": bool(payload.timelapse_enabled),
+        "timelapse_delete_source": bool(payload.timelapse_delete_source),
+        "ui_layout": ui_layout,
+        "spool_style": spool_style,
+        "sections": _normalize_sections(payload.sections if payload.sections is not None else SETTINGS["sections"]),
+    }
+    return await _apply_and_persist_config(new_settings, new_printers)
+
+
+@app.post("/api/settings/ui")
+async def api_update_ui_prefs(payload: UiPrefsPayload) -> dict[str, Any]:
+    new_settings = dict(SETTINGS)
+    if payload.ui_layout is not None:
+        val = payload.ui_layout.strip().lower()
+        if val not in ALLOWED_UI_LAYOUTS:
+            raise HTTPException(status_code=400, detail="Invalid ui_layout")
+        new_settings["ui_layout"] = val
+    if payload.spool_style is not None:
+        val = payload.spool_style.strip().lower()
+        if val not in ALLOWED_SPOOL_STYLES:
+            raise HTTPException(status_code=400, detail="Invalid spool_style")
+        new_settings["spool_style"] = val
+    if payload.sections is not None:
+        new_settings["sections"] = _normalize_sections(payload.sections)
+    try:
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        SETTINGS_FILE.write_text(json.dumps(new_settings, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to persist UI preferences: {exc}") from exc
+    SETTINGS.clear()
+    SETTINGS.update(new_settings)
+    STATUS_CACHE["config"] = _public_config()
+    return {"ok": True, "config": _public_config()}
+
+
+@app.get("/api/config/export")
+async def api_export_config() -> Response:
+    bundle = {
+        "app_version": APP_VERSION,
+        "schema_version": CONFIG_SCHEMA_VERSION,
+        "exported_at": int(time.time()),
+        "settings": SETTINGS,
+        "printers": list(PRINTERS.values()),
+        "print_catalog": PRINT_CATALOG,
+    }
+    return Response(
+        content=json.dumps(bundle, ensure_ascii=False, indent=2) + "\n",
+        media_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="qidi-fleet-backup.json"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.post("/api/config/import")
+async def api_import_config(payload: ConfigImportPayload) -> dict[str, Any]:
+    # 1. Validate all printers first so an invalid payload never half-applies print_catalog
+    new_printers: dict[str, dict[str, Any]] = {}
+    used_ids: set[str] = set()
+    for idx, item in enumerate(payload.printers, start=1):
+        norm = _normalize_printer(item.model_dump(), idx)
+        if not norm:
+            raise HTTPException(status_code=400, detail=f"Invalid IP/hostname for printer #{idx}")
+        pid = norm["id"]
+        if pid in used_ids:
+            pid = f"{pid}_{idx}"
+            norm["id"] = pid
+            norm["go2rtc_stream"] = pid
+        used_ids.add(pid)
+        new_printers[pid] = norm
+
+    # 2. Validate & coerce imported settings strictly via SettingsSavePayload
+    raw_s = payload.settings if isinstance(payload.settings, dict) else {}
+    def _to_bool(val: Any, default: bool) -> bool:
+        if isinstance(val, bool):
+            return val
+        if isinstance(val, str):
+            return val.strip().lower() in ("1", "true", "yes", "on")
+        return default
+
+    try:
+        validated = SettingsSavePayload(
+            app_title=str(raw_s.get("app_title") or "QIDI Fleet Control").strip() or "QIDI Fleet Control",
+            host_label=str(raw_s.get("host_label") or "Fleet Host").strip() or "Fleet Host",
+            camera_mode=str(raw_s.get("camera_mode") or "direct").strip().lower(),
+            go2rtc_public_port=_safe_int(raw_s.get("go2rtc_public_port"), 1984),
+            go2rtc_public_url=str(raw_s.get("go2rtc_public_url") or "").strip().rstrip("/"),
+            spoolman_url=str(raw_s.get("spoolman_url") or "").strip().rstrip("/"),
+            spoolman_public_port=_safe_int(raw_s.get("spoolman_public_port"), 7912),
+            spoolman_public_url=str(raw_s.get("spoolman_public_url") or "").strip().rstrip("/"),
+            timelapse_enabled=_to_bool(raw_s.get("timelapse_enabled"), True),
+            timelapse_delete_source=_to_bool(raw_s.get("timelapse_delete_source"), False),
+            ui_layout=str(raw_s.get("ui_layout") or "grid").strip().lower(),
+            spool_style=str(raw_s.get("spool_style") or "ring").strip().lower(),
+            sections=_normalize_sections(raw_s.get("sections")),
+            printers=[],
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid settings in backup: {exc}") from exc
+
+    base = {
+        "schema_version": CONFIG_SCHEMA_VERSION,
+        "app_title": validated.app_title,
+        "host_label": validated.host_label,
+        "camera_mode": validated.camera_mode if validated.camera_mode in ("go2rtc", "direct") else "direct",
+        "go2rtc_public_port": validated.go2rtc_public_port,
+        "go2rtc_public_url": validated.go2rtc_public_url,
+        "spoolman_url": validated.spoolman_url,
+        "spoolman_public_port": validated.spoolman_public_port,
+        "spoolman_public_url": validated.spoolman_public_url,
+        "timelapse_enabled": validated.timelapse_enabled,
+        "timelapse_delete_source": validated.timelapse_delete_source,
+        "ui_layout": validated.ui_layout if validated.ui_layout in ALLOWED_UI_LAYOUTS else "grid",
+        "spool_style": validated.spool_style if validated.spool_style in ALLOWED_SPOOL_STYLES else "ring",
+        "sections": _normalize_sections(validated.sections),
+    }
+
+    # 3. Apply print_catalog only after printers & settings validated cleanly
+    if isinstance(payload.print_catalog, dict):
+        restored: dict[str, dict[str, Any]] = {}
+        for fname, entry in payload.print_catalog.items():
+            if not isinstance(fname, str) or not isinstance(entry, dict):
+                continue
+            tag = str(entry.get("tag") or "").upper()
+            if tag not in ALLOWED_PRINT_TAGS:
+                tag = ""
+            fav = bool(entry.get("favorite", False))
+            if tag or fav:
+                restored[fname] = {"tag": tag, "favorite": fav}
+        _backup_file_once(PRINT_CATALOG_FILE, "pre-import")
+        PRINT_CATALOG.clear()
+        PRINT_CATALOG.update(restored)
+        try:
+            save_print_catalog()
+        except Exception:
+            pass
+
+    return await _apply_and_persist_config(base, new_printers, backup_tag="pre-import")
 
 
 @app.get("/api/nettest/ping")
@@ -1288,7 +1592,12 @@ async def api_printer_rename(printer_id: str, payload: RenamePrinterPayload) -> 
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         PRINTERS_FILE.write_text(
-            json.dumps({"printers": list(PRINTERS.values())}, ensure_ascii=False, indent=2) + "\n",
+            json.dumps(
+                {"schema_version": CONFIG_SCHEMA_VERSION, "printers": list(PRINTERS.values())},
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
     except Exception as exc:
@@ -1526,6 +1835,198 @@ async def api_printer_box_temp(printer_id: str, payload: BoxTempPayload) -> dict
             return {"ok": True, "printer": printer_id, "target": payload.target}
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Moonraker error: {exc}") from exc
+
+
+def _extract_required_slots(metadata: dict[str, Any]) -> list[dict[str, Any]]:
+    raw_types = str(metadata.get("filament_type") or "")
+    types = [t.strip() for t in raw_types.split(";") if t.strip()]
+    raw_colors = metadata.get("preset_colours") or []
+    colors = [str(c).strip() for c in raw_colors] if isinstance(raw_colors, list) else []
+    raw_exts = metadata.get("used_extruders") or []
+    exts = [_safe_int(x, -1) for x in raw_exts] if isinstance(raw_exts, list) else []
+    exts = [x for x in exts if 0 <= x <= 15]
+
+    out: list[dict[str, Any]] = []
+    if exts:
+        for ext_idx in exts:
+            mat = types[ext_idx] if ext_idx < len(types) else (types[0] if types else "")
+            col = colors[ext_idx] if ext_idx < len(colors) else ""
+            out.append({"slot_index": ext_idx, "slot_num": ext_idx + 1, "material": mat, "color": col})
+    elif types:
+        out.append({"slot_index": None, "slot_num": None, "material": types[0], "color": colors[0] if colors else ""})
+    return out
+
+
+def _pick_best_thumbnail(metadata: dict[str, Any]) -> str:
+    thumbs = metadata.get("thumbnails") or []
+    if not isinstance(thumbs, list) or not thumbs:
+        return ""
+    valid = [
+        t for t in thumbs
+        if isinstance(t, dict) and str(t.get("relative_path") or "").lower().endswith(ALLOWED_THUMB_EXTS)
+    ]
+    if not valid:
+        return ""
+    # Prefer medium-to-large thumbnails (>= 96px wide), closest to 200px
+    large = [t for t in valid if _safe_int(t.get("width"), 0) >= 96]
+    pool = large if large else valid
+    pool.sort(key=lambda t: abs(_safe_int(t.get("width"), 0) - 200))
+    return str(pool[0].get("relative_path") or "").lstrip("/")
+
+
+@app.get("/api/prints/history")
+async def api_prints_history(limit: int = Query(default=60, ge=5, le=200)) -> dict[str, Any]:
+    if not PRINTERS:
+        return {"items": [], "tags": list(ALLOWED_PRINT_TAGS), "printers": []}
+
+    printer_states = {p["id"]: p.get("state", "offline") for p in STATUS_CACHE.get("printers") or []}
+
+    async def _fetch_one(client: httpx.AsyncClient, printer: dict[str, Any]) -> list[dict[str, Any]]:
+        pid = printer["id"]
+        base = moonraker_base(printer)
+        try:
+            r = await client.get(
+                f"{base}/server/history/list",
+                params={"limit": min(150, limit * 2), "order": "desc"},
+                timeout=3.5,
+            )
+            if r.status_code != 200:
+                return []
+            jobs = r.json().get("result", {}).get("jobs") or []
+        except Exception:
+            return []
+
+        dedup: dict[str, dict[str, Any]] = {}
+        for job in jobs:
+            if not isinstance(job, dict):
+                continue
+            fname = str(job.get("filename") or "").strip()
+            if not fname:
+                continue
+            if fname in dedup:
+                dedup[fname]["run_count"] += 1
+                continue
+
+            meta = job.get("metadata") or {}
+            thumb_rel = _pick_best_thumbnail(meta)
+            # If filename is inside a subfolder, relative_path may be relative to that subfolder
+            if thumb_rel and "/" in fname and not thumb_rel.startswith(str(Path(fname).parent.as_posix()) + "/"):
+                parent = Path(fname).parent.as_posix()
+                if parent and parent != ".":
+                    thumb_rel = f"{parent}/{thumb_rel}"
+
+            cat = PRINT_CATALOG.get(fname) or {}
+            p_state = printer_states.get(pid, "offline")
+            dedup[fname] = {
+                "key": f"{pid}::{fname}",
+                "printer_id": pid,
+                "printer_name": printer["name"],
+                "printer_state": p_state,
+                "filename": fname,
+                "display_name": Path(fname).name,
+                "status": str(job.get("status") or "unknown"),
+                "start_time": _safe_float(job.get("start_time"), 0.0),
+                "print_duration": round(_safe_float(job.get("print_duration"), 0.0)),
+                "filament_weight_g": round(_safe_float(meta.get("filament_weight_total")), 1)
+                if meta.get("filament_weight_total") is not None
+                else None,
+                "exists": bool(job.get("exists", False)),
+                "can_reprint": bool(job.get("exists", False)) and p_state in ("standby", "complete", "cancelled", "error"),
+                "required_slots": _extract_required_slots(meta),
+                "thumb_url": f"/api/printer/{quote(pid)}/gcode-thumb?path={quote(thumb_rel, safe='/')}" if thumb_rel else "",
+                "tag": cat.get("tag", ""),
+                "favorite": bool(cat.get("favorite", False)),
+                "run_count": 1,
+            }
+        return list(dedup.values())
+
+    async with httpx.AsyncClient() as client:
+        batches = await asyncio.gather(*(_fetch_one(client, p) for p in list(PRINTERS.values())))
+
+    items = [item for batch in batches for item in batch]
+    items.sort(key=lambda x: x["start_time"], reverse=True)
+    return {
+        "items": items[:limit],
+        "tags": list(ALLOWED_PRINT_TAGS),
+        "printers": [{"id": p["id"], "name": p["name"]} for p in PRINTERS.values()],
+    }
+
+
+@app.get("/api/printer/{printer_id}/gcode-thumb")
+async def api_gcode_thumb(printer_id: str, path: str = Query(...)) -> Response:
+    printer = PRINTERS.get(printer_id)
+    if not printer:
+        raise HTTPException(status_code=404, detail="Unknown printer")
+    clean = path.lstrip("/")
+    if not clean or ".." in clean or "\\" in clean or not clean.lower().endswith(ALLOWED_THUMB_EXTS):
+        raise HTTPException(status_code=400, detail="Invalid thumbnail path")
+
+    url = f"{moonraker_base(printer)}/server/files/gcodes/{quote(clean, safe='/')}"
+    async with httpx.AsyncClient() as client:
+        try:
+            r = await client.get(url, timeout=5.0)
+            r.raise_for_status()
+            ctype = r.headers.get("content-type", "image/png")
+            return Response(
+                content=r.content,
+                media_type=ctype,
+                headers={"Cache-Control": "public, max-age=3600"},
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=404, detail=f"Thumbnail unavailable: {exc}") from exc
+
+
+@app.post("/api/prints/meta")
+async def api_prints_meta(payload: PrintMetaPayload) -> dict[str, Any]:
+    fname = payload.filename.strip()
+    if not fname or ".." in fname:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    current = dict(PRINT_CATALOG.get(fname) or {"tag": "", "favorite": False})
+    if payload.tag is not None:
+        tag = payload.tag.strip().upper()
+        if tag and tag not in ALLOWED_PRINT_TAGS:
+            raise HTTPException(status_code=400, detail=f"Tag must be one of {ALLOWED_PRINT_TAGS}")
+        current["tag"] = tag
+    if payload.favorite is not None:
+        current["favorite"] = bool(payload.favorite)
+
+    if current["tag"] or current["favorite"]:
+        PRINT_CATALOG[fname] = current
+    else:
+        PRINT_CATALOG.pop(fname, None)
+
+    try:
+        save_print_catalog()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to save print catalog: {exc}") from exc
+    return {"ok": True, "filename": fname, **current}
+
+
+@app.post("/api/printer/{printer_id}/reprint")
+async def api_printer_reprint(printer_id: str, payload: ReprintPayload) -> dict[str, Any]:
+    printer = PRINTERS.get(printer_id)
+    if not printer:
+        raise HTTPException(status_code=404, detail="Unknown printer")
+    fname = payload.filename.strip()
+    if not fname or ".." in fname or "\n" in fname or "\r" in fname:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+    async with httpx.AsyncClient() as client:
+        st = await assert_not_printing(client, printer)
+        p_state = str((st.get("print_stats") or {}).get("state") or "")
+        if p_state == "paused":
+            raise HTTPException(status_code=409, detail="Blocked: printer has a paused print")
+        try:
+            r = await client.post(
+                f"{moonraker_base(printer)}/printer/print/start",
+                params={"filename": fname},
+                timeout=10.0,
+            )
+            r.raise_for_status()
+            await refresh_single_printer_cache(printer_id)
+            return {"ok": True, "printer": printer_id, "filename": fname}
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Moonraker failed to start print: {exc}") from exc
 
 
 @app.get("/api/timelapses")

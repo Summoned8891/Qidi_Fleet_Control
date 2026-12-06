@@ -1,4 +1,5 @@
-fastapi==0.115.12
-uvicorn[standard]==0.34.0
-httpx==0.28.1
-psutil==6.1.1
+# All packages are pinned to exact versions and downloaded from official PyPI (https://pypi.org)
+fastapi==0.115.12          # Required: local web backend & REST API serving the dashboard UI
+uvicorn[standard]==0.34.0  # Required: lightweight ASGI HTTP server (binds to 127.0.0.1)
+httpx==0.28.1              # Required: async HTTP client for Moonraker & Spoolman communication
+psutil==6.1.1              # Required: cross-platform host CPU/RAM/disk/network telemetry

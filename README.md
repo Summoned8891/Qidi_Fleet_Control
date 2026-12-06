@@ -32,6 +32,7 @@ Configure everything **directly in your browser** (Easy Setup) or configure ever
   - [Step 4: Configure `go2rtc` & HTTPS Reverse Proxy (Optional)](#step-4-configure-go2rtc--https-reverse-proxy-optional)
   - [Step 5: Configure Spoolman & `moonraker.conf` (Optional)](#step-5-configure-spoolman--moonrakerconf-optional)
   - [Step 6: Start with Docker (Linux Host Metrics / Build) or Pure Python](#step-6-start-with-docker-linux-host-metrics--build-or-pure-python)
+- [Updating & Rollback (Zero Data Loss)](#updating--rollback-zero-data-loss)
 - [Optional: Installing Klippain Shake&Tune](#optional-installing-klippain-shaketune)
 - [Optional: On-Demand Printer Process Inspection (SSH)](#optional-on-demand-printer-process-inspection-ssh)
 - [Troubleshooting & FAQ](#troubleshooting--faq)
@@ -67,13 +68,15 @@ Configure everything **directly in your browser** (Easy Setup) or configure ever
 
 ## Features
 
-- **In-Browser Fleet Setup & Inline Rename:** Add/edit printers by IP, test Moonraker connectivity with one click, rename printers inline (`✎`), and toggle camera mode, Spoolman, or timelapses — applied live without restarting.
+- **In-Browser Fleet Setup, Inline Rename & Backup:** Add/edit printers by IP, test Moonraker connectivity with one click, rename printers inline (`✎`), and export/import your full configuration as JSON — applied live without restarting.
+- **Customizable Layout, Languages & Visible Sections:** Switch between **Standard Grid** and **Horizontal Strip** (single-row widescreen) layouts, choose from **18 built-in UI languages** (English, Polish, Kashubian, German, Spanish, French, Italian, Portuguese, Greek, Ukrainian, Swedish, Danish, Norwegian, Hindi, Arabic with RTL, Chinese, Japanese, Korean — easily extensible via `static/i18n/*.json`), pick from 8 themes, and hide/show any dashboard section in Settings.
+- **Recent Prints Catalog & Native Reprint:** Browse Moonraker print history with thumbnails, color-coded tags (`PROD`, `TEST`, `CAL`, `WORK`, `FUN`), favorites (`★` pinned to top), search/sorting, and one-click **Reprint** with an automatic **Filament Pre-Flight Check** against QIDI Box slots. *(Tested on QIDI Q2 only — see [`docs/REPRINT_AND_CATALOG.md`](docs/REPRINT_AND_CATALOG.md) for how it works and safety warnings.)*
 - **Multi-Printer Fleet Overview:** Monitor 1 to 20+ Klipper/Moonraker printers on a single responsive dashboard with locked card proportions (zero layout shift during 5s refreshes).
-- **Live Print Control:** Progress bar, elapsed time, ETA, nozzle/bed/chamber/QIDI Box temperatures, Pause, Resume, Cancel Print (with confirmation), and Emergency Stop (with confirmation).
-- **QIDI Box Visual Rack & Filament Sync:**
-  - Displays humidity, box temperature, drying status, and all 4 spool slots with color swatches.
-  - Built-in QIDI Box heater presets (`OFF`, `45°C`, `55°C`, `65°C`).
-  - Click any slot to link a **Spoolman** spool — automatically writes validated slot color and OrcaSlicer filament ID, and syncs Moonraker's active `spool_id` when the loaded slot changes.
+- **Quick Per-Printer Camera & Light Toggles:** Dedicated `Cam` and `Light` chips right in each printer's header (plus a global `All Cameras` toggle).
+- **QIDI Box Visual Rack & Spoolman Sync (5 Spool Styles):**
+  - Displays humidity, box temperature, drying status, and all 4 spool slots.
+  - Choose from **5 spool visualization styles** in Settings: *Classic Spool (Ring SVG)*, *AMS Hub (Block & PTFE Diagram)*, *Spool Roll (Side View)*, *Filament Level Bar*, or *Compact Swatch*.
+  - Built-in QIDI Box heater presets (`OFF`, `45°C`, `55°C`, `65°C`) and click-to-link **Spoolman** spools.
 - **Light & Fan Controls:** Toggle chamber light (`caselight`) and adjust Part, Aux, and Chamber fans via sliders or quick toggles.
 - **Dual Camera Modes:** `direct` (MJPEG straight from printer) or `go2rtc` (WebRTC/MSE offload). Cameras start paused by default to save bandwidth and printer CPU.
 - **Calibration & Motion Page (`/printer/{id}`):**
@@ -304,6 +307,65 @@ uvicorn app:app --host 127.0.0.1 --port 8080
 ```
 
 To expose a pure-Python instance to other devices on your trusted LAN (e.g. your phone), change `--host 127.0.0.1` to `--host 0.0.0.0`.
+
+#### Optional: Auto-Start on Boot (Without Docker)
+
+When running via `start.bat` or `start.sh`, the dashboard stops when you close the terminal or reboot your PC (unlike Docker, which uses `restart: unless-stopped`). Because auto-modifying OS startup entries from a script is bad practice, you can enable auto-start manually if desired:
+
+- **Windows:** Press `Win + R`, type `shell:startup`, press Enter, and place a shortcut to `start.bat` inside that folder.
+- **Linux (Raspberry Pi / mini PC without Docker):** Use the included [`examples/qidi-fleet-control.service`](examples/qidi-fleet-control.service) systemd template (`sudo cp` → `sudo systemctl enable --now qidi-fleet-control`).
+
+---
+
+## Updating & Rollback (Zero Data Loss)
+
+Your configuration and data are strictly separated from application code and are **never overwritten** when updating:
+
+- `./config/printers.json`, `./config/settings.json` & `./config/print_catalog.json` (your printers, names, layout, preferences, tags, and favorites)
+- `./config/go2rtc/go2rtc.yaml` (your camera streams)
+- `./data/timelapses/` (your archived timelapses)
+- Docker volume `spoolman_data` (your Spoolman database)
+- `.env` (your local environment variables)
+
+Before any major update, you can also click **Settings -> Export Backup** to download a single `qidi-fleet-backup.json` file (which can be restored anytime via **Import Backup**). When a newer version introduces new config fields, QIDI Fleet Control automatically backs up your previous JSON (`*.bak`) and migrates it safely on startup.
+
+### Option 1: Docker Compose (GHCR — Easy Setup)
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+### Option 2: Docker Compose (Local Build from Git)
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+### Option 3: Localhost Python (Installed via `git clone`)
+
+```bash
+git pull
+```
+Then restart via `start.bat` (Windows) or `./start.sh` (Linux/macOS) — the launcher automatically installs any new packages from `requirements.txt`.
+
+### Option 4: Localhost Python (Downloaded as `.zip` — No Git)
+
+1. Download the latest `.zip` from [GitHub Releases](https://github.com/Summoned8891/Qidi_Fleet_Control/releases).
+2. Extract and overwrite the application files (`app.py`, `VERSION`, `static/`, `requirements.txt`, `start.bat`, `start.sh`) inside your existing folder.
+3. **Keep** your existing `config/`, `data/`, and `.env` — the release `.zip` does not contain them, so your settings stay intact.
+4. Run `start.bat` / `./start.sh` (or `pip install -r requirements.txt` followed by `uvicorn`).
+
+### Rolling Back to a Previous Version (Docker)
+
+If you ever want to pin or roll back to a specific release tag (e.g. `0.1.0`), edit `image:` in `docker-compose.yml`:
+
+```yaml
+image: ghcr.io/summoned8891/qidi_fleet_control:0.1.0
+```
+
+Then run `docker compose pull && docker compose up -d`.
 
 ---
 

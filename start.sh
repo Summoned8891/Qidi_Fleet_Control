@@ -13,18 +13,57 @@ if ! python3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)";
   exit 1
 fi
 
+NEED_INSTALL=0
 if [ ! -x ".venv/bin/pip" ]; then
-  rm -rf .venv
-  echo "[INFO] Creating Python virtual environment in .venv..."
-  if ! python3 -m venv .venv; then
-    echo "[ERROR] Failed to create .venv. On Debian/Ubuntu install: sudo apt install python3-venv"
-    rm -rf .venv
-    exit 1
-  fi
+  NEED_INSTALL=1
+elif ! cmp -s "requirements.txt" ".venv/.installed_requirements.txt" 2>/dev/null; then
+  NEED_INSTALL=1
 fi
 
-echo "[INFO] Installing / verifying dependencies..."
-.venv/bin/pip install -q -r requirements.txt
+if [ "${NEED_INSTALL}" -eq 1 ]; then
+  REQ_SHA=$(python3 -c "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('requirements.txt').read_bytes()).hexdigest())")
+  echo "=============================================================================="
+  echo "  QIDI Fleet Control - Local Dependency Setup"
+  echo "=============================================================================="
+  echo ""
+  echo "Source: Official Python Package Index (https://pypi.org)"
+  echo "Target: Isolated local folder $(pwd)/.venv"
+  echo "        (Nothing is modified in your system Python installation.)"
+  echo ""
+  echo "Mandatory packages from requirements.txt (pinned versions):"
+  echo "------------------------------------------------------------------------------"
+  cat requirements.txt
+  echo "------------------------------------------------------------------------------"
+  echo "requirements.txt SHA-256: ${REQ_SHA}"
+  echo ""
+  echo "Note: pip will also install standard transitive dependencies (e.g. starlette,"
+  echo "pydantic, anyio) from https://pypi.org and verify each wheel checksum."
+  echo ""
+  read -r -p "Proceed with installing these packages into local .venv? [y/N]: " CONFIRM
+  if [[ ! "${CONFIRM}" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+    echo ""
+    echo "[INFO] Installation cancelled by user. No packages were downloaded."
+    echo "[INFO] You can inspect requirements.txt or run via Docker Compose instead."
+    exit 0
+  fi
+
+  if [ ! -x ".venv/bin/pip" ]; then
+    rm -rf .venv
+    echo ""
+    echo "[1/2] Creating isolated virtual environment in .venv..."
+    if ! python3 -m venv .venv; then
+      echo "[ERROR] Failed to create .venv. On Debian/Ubuntu install: sudo apt install python3-venv"
+      rm -rf .venv
+      exit 1
+    fi
+  fi
+
+  echo ""
+  echo "[2/2] Installing packages from https://pypi.org into .venv..."
+  .venv/bin/pip install -r requirements.txt
+  cp requirements.txt .venv/.installed_requirements.txt
+  echo ""
+fi
 
 PORT=8080
 BIND_HOST=127.0.0.1
