@@ -76,7 +76,8 @@ Configure everything **directly in your browser** (Easy Setup) or configure ever
 - **QIDI Box Visual Rack & Spoolman Sync (5 Spool Styles):**
   - Displays humidity, box temperature, drying status, and all 4 spool slots.
   - Choose from **5 spool visualization styles** in Settings: *Classic Spool (Ring SVG)*, *AMS Hub (Block & PTFE Diagram)*, *Spool Roll (Side View)*, *Filament Level Bar*, or *Compact Swatch*.
-  - Built-in QIDI Box heater presets (`OFF`, `45°C`, `55°C`, `65°C`) and click-to-link **Spoolman** spools.
+  - Built-in QIDI Box heater presets (`OFF`, `45°C`, `55°C`, `65°C`) and optional click-to-link **Spoolman** spools.
+  - Works **with or without Spoolman** — for reliable OrcaSlicer multi-color/slot switching on QIDI Q2, see [`docs/ORCASLICER_QIDI_BOX.md`](docs/ORCASLICER_QIDI_BOX.md) and [`examples/orca_box_sync.cfg`](examples/orca_box_sync.cfg).
 - **Light & Fan Controls:** Toggle chamber light (`caselight`) and adjust Part, Aux, and Chamber fans via sliders or quick toggles.
 - **Dual Camera Modes:** `direct` (MJPEG straight from printer) or `go2rtc` (WebRTC/MSE offload). Cameras start paused by default to save bandwidth and printer CPU.
 - **Calibration & Motion Page (`/printer/{id}`):**
@@ -284,6 +285,7 @@ klipper.your-private-vpn.example {
    ```
 3. Save and restart Moonraker.
 4. *(Optional for OrcaSlicer + QIDI Box)* In Spoolman, you can add a custom filament extra field named `orca_id` (e.g. `QFG90` for PETG, `QFL99` for PLA). When you assign a spool to a QIDI Box slot, QIDI Fleet Control writes both the spool's hex color and `orca_id` to Klipper's `save_variables`.
+   - **Using OrcaSlicer with QIDI Box (with or without Spoolman)?** Follow [`docs/ORCASLICER_QIDI_BOX.md`](docs/ORCASLICER_QIDI_BOX.md) and install [`examples/orca_box_sync.cfg`](examples/orca_box_sync.cfg) on your QIDI Q2 so `T0`–`T3` slot switching works reliably every print.
 
 ### Step 6: Start with Docker (Linux Host Metrics / Build) or Pure Python
 
